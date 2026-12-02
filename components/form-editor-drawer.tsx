@@ -8,8 +8,8 @@ import {
   Monitor,
   Smartphone,
 } from "lucide-react";
-import type { FormAccent, FormAppearance, FormField, FormPreset } from "@/lib/forms/fields";
-import { DEFAULT_APPEARANCE } from "@/lib/forms/fields";
+import type { FormAppearance, FormField, FormPreset } from "@/lib/forms/fields";
+import { ACCENT_PALETTE, DEFAULT_APPEARANCE, normalizeHex } from "@/lib/forms/fields";
 
 export type FormDraft = {
   formId: string;
@@ -248,43 +248,74 @@ export function FormEditorDrawer({
                     </button>
                   ))}
                 </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {(["sky", "emerald", "violet", "rose", "slate", "amber"] as FormAccent[]).map((accent) => (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {ACCENT_PALETTE.map((hex) => (
                     <button
-                      key={accent}
+                      key={hex}
                       type="button"
-                      aria-label={accent}
+                      aria-label={hex}
                       onClick={() =>
                         setDraft((d) =>
                           d
                             ? {
                                 ...d,
-                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent },
+                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent: hex },
                               }
                             : d,
                         )
                       }
                       className={`h-7 w-7 rounded-full border-2 ${
-                        (draft.appearance?.accent || "sky") === accent
+                        normalizeHex(draft.appearance?.accent) === hex.toLowerCase()
                           ? "border-slate-900"
                           : "border-transparent"
-                      } ${
-                        accent === "sky"
-                          ? "bg-sky-500"
-                          : accent === "emerald"
-                            ? "bg-emerald-500"
-                            : accent === "violet"
-                              ? "bg-violet-500"
-                              : accent === "rose"
-                                ? "bg-rose-500"
-                                : accent === "slate"
-                                  ? "bg-slate-700"
-                                  : "bg-amber-500"
                       }`}
+                      style={{ backgroundColor: hex }}
                     />
                   ))}
+                  <label className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-300" title="Custom color">
+                    <input
+                      type="color"
+                      value={normalizeHex(draft.appearance?.accent)}
+                      onChange={(e) =>
+                        setDraft((d) =>
+                          d
+                            ? {
+                                ...d,
+                                appearance: {
+                                  ...(d.appearance || DEFAULT_APPEARANCE),
+                                  accent: e.target.value,
+                                },
+                              }
+                            : d,
+                        )
+                      }
+                      className="absolute -inset-2 h-12 w-12 cursor-pointer border-0 p-0"
+                    />
+                  </label>
                 </div>
-                <p className="mt-2 text-[11px] text-slate-400">
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-slate-500">#</span>
+                  <input
+                    key={normalizeHex(draft.appearance?.accent)}
+                    defaultValue={normalizeHex(draft.appearance?.accent).slice(1)}
+                    onBlur={(e) => {
+                      const next = normalizeHex(e.target.value);
+                      e.target.value = next.slice(1);
+                      setDraft((d) =>
+                        d
+                          ? {
+                              ...d,
+                              appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent: next },
+                            }
+                          : d,
+                      );
+                    }}
+                    maxLength={6}
+                    placeholder="0284c7"
+                    className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-xs font-mono uppercase text-slate-700 outline-none focus:border-sky-300"
+                  />
+                </div>
+                                <p className="mt-2 text-[11px] text-slate-400">
                   Public forms show a small “Powered by JNS” watermark.
                 </p>
               </div>
@@ -439,21 +470,43 @@ export function FormEditorDrawer({
               </div>
             </div>
 
-            <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto">
+            <div
+              className={`flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-2xl p-4 transition-colors ${
+                (draft.appearance?.preset || "light") === "dark"
+                  ? "bg-[#0B132B]"
+                  : (draft.appearance?.preset || "light") === "soft"
+                    ? "bg-[#F7F3EE]"
+                    : (draft.appearance?.preset || "light") === "clean"
+                      ? "bg-white"
+                      : "bg-[#F4F6FB]"
+              }`}
+            >
               <div
-                className={`w-full rounded-2xl border border-slate-200 bg-white shadow-sm transition-all ${
+                className={`w-full rounded-2xl border shadow-sm transition-all ${
                   previewMode === "mobile" ? "max-w-[360px]" : "max-w-lg"
+                } ${
+                  (draft.appearance?.preset || "light") === "dark"
+                    ? "border-slate-700 bg-[#111827] text-slate-100"
+                    : (draft.appearance?.preset || "light") === "soft"
+                      ? "border-stone-200 bg-[#FFFCF8] text-stone-900"
+                      : "border-slate-200 bg-white text-slate-900"
                 }`}
               >
-                <div className="border-b border-slate-100 px-5 py-4">
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                <div className={`border-b px-5 py-4 ${
+                  (draft.appearance?.preset || "light") === "dark" ? "border-slate-700" : "border-slate-100"
+                }`}>
+                  <p className={`text-xs font-medium uppercase tracking-wide ${
+                    (draft.appearance?.preset || "light") === "dark" ? "text-slate-400" : "text-slate-400"
+                  }`}>
                     {orgName}
                   </p>
-                  <h3 className="mt-1 text-lg font-semibold text-slate-900">
+                  <h3 className="mt-1 text-lg font-semibold">
                     {draft.headline || draft.name || "Form"}
                   </h3>
                   {draft.description ? (
-                    <p className="mt-1.5 text-sm leading-6 text-slate-500">
+                    <p className={`mt-1.5 text-sm leading-6 ${
+                      (draft.appearance?.preset || "light") === "dark" ? "text-slate-400" : "text-slate-500"
+                    }`}>
                       {draft.description}
                     </p>
                   ) : null}
@@ -495,19 +548,8 @@ export function FormEditorDrawer({
                   <button
                     type="button"
                     disabled
-                    className={`w-full rounded-xl py-2.5 text-sm font-semibold text-white opacity-90 ${
-                      (draft.appearance?.accent || "sky") === "emerald"
-                        ? "bg-emerald-600"
-                        : (draft.appearance?.accent || "sky") === "violet"
-                          ? "bg-violet-600"
-                          : (draft.appearance?.accent || "sky") === "rose"
-                            ? "bg-rose-600"
-                            : (draft.appearance?.accent || "sky") === "slate"
-                              ? "bg-slate-800"
-                              : (draft.appearance?.accent || "sky") === "amber"
-                                ? "bg-amber-600"
-                                : "bg-sky-600"
-                    }`}
+                    className="w-full rounded-xl py-2.5 text-sm font-semibold text-white opacity-90"
+                    style={{ backgroundColor: normalizeHex(draft.appearance?.accent) }}
                   >
                     Submit
                   </button>
