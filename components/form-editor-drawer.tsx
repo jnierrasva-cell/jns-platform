@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   X,
@@ -9,7 +9,18 @@ import {
   Smartphone,
 } from "lucide-react";
 import type { FormAppearance, FormField, FormPreset } from "@/lib/forms/fields";
-import { ACCENT_PALETTE, DEFAULT_APPEARANCE, normalizeHex } from "@/lib/forms/fields";
+import {
+  ACCENT_PALETTE,
+  BACKGROUND_PALETTE,
+  DEFAULT_APPEARANCE,
+  MORE_COLORS,
+  PRESET_BACKGROUND,
+  cardSurfaceFor,
+  getContrastTextColor,
+  mutedTextFor,
+  normalizeHex,
+  tryParseHex,
+} from "@/lib/forms/fields";
 
 export type FormDraft = {
   formId: string;
@@ -31,6 +42,109 @@ const secondaryBtn =
 
 const primaryBtn =
   "inline-flex min-h-[40px] items-center justify-center rounded-xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60";
+
+
+function ColorControl({
+  label,
+  hint,
+  value,
+  swatches,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  swatches: readonly string[];
+  onChange: (hex: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [hexDraft, setHexDraft] = useState(value.replace("#", ""));
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setHexDraft(value.replace("#", ""));
+  }, [value]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  function commitRaw(raw: string) {
+    const parsed = tryParseHex(raw);
+    if (parsed) onChange(parsed);
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <p className="text-xs font-medium text-slate-700">{label}</p>
+      {hint ? <p className="mt-0.5 text-[11px] text-slate-400">{hint}</p> : null}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {swatches.map((hex) => (
+          <button
+            key={hex}
+            type="button"
+            aria-label={hex}
+            onClick={() => onChange(hex)}
+            className={`h-7 w-7 rounded-full border-2 ${
+              value.toLowerCase() === hex.toLowerCase() ? "border-slate-900" : "border-transparent"
+            }`}
+            style={{ backgroundColor: hex }}
+          />
+        ))}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+        >
+          Custom / More Colors
+        </button>
+      </div>
+      {open ? (
+        <div className="absolute z-20 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+          <div className="grid grid-cols-8 gap-1.5">
+            {MORE_COLORS.map((hex) => (
+              <button
+                key={`${label}-${hex}`}
+                type="button"
+                aria-label={hex}
+                onClick={() => onChange(hex)}
+                className={`h-5 w-5 rounded-full border ${
+                  value.toLowerCase() === hex.toLowerCase() ? "border-slate-900" : "border-slate-200"
+                }`}
+                style={{ backgroundColor: hex }}
+              />
+            ))}
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <input
+              type="color"
+              value={normalizeHex(value)}
+              onChange={(e) => onChange(e.target.value)}
+              className="h-8 w-10 cursor-pointer rounded border border-slate-200 bg-white p-0.5"
+            />
+            <span className="text-[11px] font-medium text-slate-500">#</span>
+            <input
+              value={hexDraft}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6);
+                setHexDraft(raw);
+                commitRaw(raw);
+              }}
+              maxLength={6}
+              placeholder="0284c7"
+              className="w-full rounded-lg border border-slate-200 px-2 py-1 text-xs font-mono uppercase text-slate-700 outline-none focus:border-sky-300"
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Toggle({
   checked,
@@ -221,101 +335,67 @@ export function FormEditorDrawer({
                 />
               </div>
 
-              <div>
-                <p className="text-xs font-medium text-slate-700">Look</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {(["light", "soft", "clean", "dark"] as FormPreset[]).map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() =>
-                        setDraft((d) =>
-                          d
-                            ? {
-                                ...d,
-                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), preset },
-                              }
-                            : d,
-                        )
-                      }
-                      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${
-                        (draft.appearance?.preset || "light") === preset
-                          ? "border-slate-900 bg-slate-900 text-white"
-                          : "border-slate-200 bg-white text-slate-600"
-                      }`}
-                    >
-                      {preset}
-                    </button>
-                  ))}
+              <div className="space-y-4">
+                <ColorControl
+                  label="Brand accent"
+                  hint="Submit button, focus rings, and highlights."
+                  value={normalizeHex(draft.appearance?.accent, DEFAULT_APPEARANCE.accent)}
+                  swatches={ACCENT_PALETTE}
+                  onChange={(hex) =>
+                    setDraft((d) =>
+                      d
+                        ? { ...d, appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent: hex } }
+                        : d,
+                    )
+                  }
+                />
+                <ColorControl
+                  label="Form background"
+                  hint="Outer page background. Text contrast updates automatically."
+                  value={normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background)}
+                  swatches={BACKGROUND_PALETTE}
+                  onChange={(hex) =>
+                    setDraft((d) =>
+                      d
+                        ? { ...d, appearance: { ...(d.appearance || DEFAULT_APPEARANCE), background: hex } }
+                        : d,
+                    )
+                  }
+                />
+                <div>
+                  <p className="text-xs font-medium text-slate-700">Surface preset</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(["light", "soft", "clean", "dark"] as FormPreset[]).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setDraft((d) =>
+                            d
+                              ? {
+                                  ...d,
+                                  appearance: {
+                                    ...(d.appearance || DEFAULT_APPEARANCE),
+                                    preset,
+                                    background: PRESET_BACKGROUND[preset],
+                                  },
+                                }
+                              : d,
+                          )
+                        }
+                        className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${
+                          (draft.appearance?.preset || "light") === preset &&
+                          normalizeHex(draft.appearance?.background) === PRESET_BACKGROUND[preset]
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {ACCENT_PALETTE.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      aria-label={hex}
-                      onClick={() =>
-                        setDraft((d) =>
-                          d
-                            ? {
-                                ...d,
-                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent: hex },
-                              }
-                            : d,
-                        )
-                      }
-                      className={`h-7 w-7 rounded-full border-2 ${
-                        normalizeHex(draft.appearance?.accent) === hex.toLowerCase()
-                          ? "border-slate-900"
-                          : "border-transparent"
-                      }`}
-                      style={{ backgroundColor: hex }}
-                    />
-                  ))}
-                  <label className="relative h-7 w-7 overflow-hidden rounded-full border border-slate-300" title="Custom color">
-                    <input
-                      type="color"
-                      value={normalizeHex(draft.appearance?.accent)}
-                      onChange={(e) =>
-                        setDraft((d) =>
-                          d
-                            ? {
-                                ...d,
-                                appearance: {
-                                  ...(d.appearance || DEFAULT_APPEARANCE),
-                                  accent: e.target.value,
-                                },
-                              }
-                            : d,
-                        )
-                      }
-                      className="absolute -inset-2 h-12 w-12 cursor-pointer border-0 p-0"
-                    />
-                  </label>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <span className="text-[11px] font-medium text-slate-500">#</span>
-                  <input
-                    key={normalizeHex(draft.appearance?.accent)}
-                    defaultValue={normalizeHex(draft.appearance?.accent).slice(1)}
-                    onBlur={(e) => {
-                      const next = normalizeHex(e.target.value);
-                      e.target.value = next.slice(1);
-                      setDraft((d) =>
-                        d
-                          ? {
-                              ...d,
-                              appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent: next },
-                            }
-                          : d,
-                      );
-                    }}
-                    maxLength={6}
-                    placeholder="0284c7"
-                    className="w-28 rounded-lg border border-slate-200 px-2 py-1 text-xs font-mono uppercase text-slate-700 outline-none focus:border-sky-300"
-                  />
-                </div>
-                                <p className="mt-2 text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   Public forms show a small “Powered by JNS” watermark.
                 </p>
               </div>
@@ -471,42 +551,37 @@ export function FormEditorDrawer({
             </div>
 
             <div
-              className={`flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-2xl p-4 transition-colors ${
-                (draft.appearance?.preset || "light") === "dark"
-                  ? "bg-[#0B132B]"
-                  : (draft.appearance?.preset || "light") === "soft"
-                    ? "bg-[#F7F3EE]"
-                    : (draft.appearance?.preset || "light") === "clean"
-                      ? "bg-white"
-                      : "bg-[#F4F6FB]"
-              }`}
+              className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto rounded-2xl p-4"
+              style={{ backgroundColor: normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background) }}
             >
               <div
                 className={`w-full rounded-2xl border shadow-sm transition-all ${
                   previewMode === "mobile" ? "max-w-[360px]" : "max-w-lg"
-                } ${
-                  (draft.appearance?.preset || "light") === "dark"
-                    ? "border-slate-700 bg-[#111827] text-slate-100"
-                    : (draft.appearance?.preset || "light") === "soft"
-                      ? "border-stone-200 bg-[#FFFCF8] text-stone-900"
-                      : "border-slate-200 bg-white text-slate-900"
                 }`}
+                style={{
+                  backgroundColor: cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background)),
+                  borderColor: getContrastTextColor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background)) === "#ffffff"
+                    ? "rgba(255,255,255,0.16)"
+                    : "rgba(15,23,42,0.12)",
+                  color: getContrastTextColor(cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background))),
+                }}
               >
-                <div className={`border-b px-5 py-4 ${
-                  (draft.appearance?.preset || "light") === "dark" ? "border-slate-700" : "border-slate-100"
-                }`}>
-                  <p className={`text-xs font-medium uppercase tracking-wide ${
-                    (draft.appearance?.preset || "light") === "dark" ? "text-slate-400" : "text-slate-400"
-                  }`}>
+                <div
+                  className="border-b px-5 py-4"
+                  style={{
+                    borderColor: getContrastTextColor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background)) === "#ffffff"
+                      ? "rgba(255,255,255,0.16)"
+                      : "rgba(15,23,42,0.08)",
+                  }}
+                >
+                  <p className="text-xs font-medium uppercase tracking-wide" style={{ color: mutedTextFor(cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background))) }}>
                     {orgName}
                   </p>
                   <h3 className="mt-1 text-lg font-semibold">
                     {draft.headline || draft.name || "Form"}
                   </h3>
                   {draft.description ? (
-                    <p className={`mt-1.5 text-sm leading-6 ${
-                      (draft.appearance?.preset || "light") === "dark" ? "text-slate-400" : "text-slate-500"
-                    }`}>
+                    <p className="mt-1.5 text-sm leading-6" style={{ color: mutedTextFor(cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background))) }}>
                       {draft.description}
                     </p>
                   ) : null}
@@ -516,10 +591,10 @@ export function FormEditorDrawer({
                     .filter((f) => f.enabled !== false)
                     .map((field) => (
                       <div key={field.id}>
-                        <label className="text-sm font-medium text-slate-700">
+                        <label className="text-sm font-medium" style={{ color: getContrastTextColor(cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background))) }}>
                           {field.label}
                           {field.required ? (
-                            <span className="text-red-500"> *</span>
+                            <span style={{ color: mutedTextFor(cardSurfaceFor(normalizeHex(draft.appearance?.background, DEFAULT_APPEARANCE.background))) }}> *</span>
                           ) : null}
                         </label>
                         {field.type === "textarea" ? (
@@ -548,8 +623,11 @@ export function FormEditorDrawer({
                   <button
                     type="button"
                     disabled
-                    className="w-full rounded-xl py-2.5 text-sm font-semibold text-white opacity-90"
-                    style={{ backgroundColor: normalizeHex(draft.appearance?.accent) }}
+                    className="w-full rounded-xl py-2.5 text-sm font-semibold opacity-90"
+                    style={{
+                      backgroundColor: normalizeHex(draft.appearance?.accent, DEFAULT_APPEARANCE.accent),
+                      color: getContrastTextColor(normalizeHex(draft.appearance?.accent, DEFAULT_APPEARANCE.accent)),
+                    }}
                   >
                     Submit
                   </button>
