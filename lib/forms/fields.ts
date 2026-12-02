@@ -40,27 +40,58 @@ export const DEFAULT_FORM_FIELDS: FormField[] = [
 export const APPEARANCE_FIELD_ID = "__appearance";
 
 export type FormPreset = "light" | "soft" | "clean" | "dark";
-export type FormAccent = "sky" | "emerald" | "violet" | "rose" | "slate" | "amber";
 
 export type FormAppearance = {
   preset: FormPreset;
-  accent: FormAccent;
+  accent: string; // hex, e.g. #0284c7
 };
 
 export const DEFAULT_APPEARANCE: FormAppearance = {
   preset: "light",
-  accent: "sky",
+  accent: "#0284c7",
+};
+
+export const ACCENT_PALETTE = [
+  "#0284c7", // sky
+  "#059669", // emerald
+  "#7c3aed", // violet
+  "#e11d48", // rose
+  "#0f172a", // slate
+  "#d97706", // amber
+  "#0B132B",
+  "#111827",
+] as const;
+
+const NAMED_ACCENT: Record<string, string> = {
+  sky: "#0284c7",
+  emerald: "#059669",
+  violet: "#7c3aed",
+  rose: "#e11d48",
+  slate: "#0f172a",
+  amber: "#d97706",
 };
 
 const PRESETS = new Set<FormPreset>(["light", "soft", "clean", "dark"]);
-const ACCENTS = new Set<FormAccent>(["sky", "emerald", "violet", "rose", "slate", "amber"]);
+
+export function normalizeHex(value: unknown): string {
+  if (typeof value !== "string") return DEFAULT_APPEARANCE.accent;
+  const named = NAMED_ACCENT[value.trim().toLowerCase()];
+  if (named) return named;
+  let v = value.trim();
+  if (!v.startsWith("#")) v = `#${v}`;
+  if (/^#[0-9a-fA-F]{3}$/.test(v)) {
+    v = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase();
+  return DEFAULT_APPEARANCE.accent;
+}
 
 export function parseAppearance(raw: unknown): FormAppearance {
   if (!raw || typeof raw !== "object") return DEFAULT_APPEARANCE;
   const row = raw as Partial<FormAppearance>;
   return {
     preset: PRESETS.has(row.preset as FormPreset) ? (row.preset as FormPreset) : "light",
-    accent: ACCENTS.has(row.accent as FormAccent) ? (row.accent as FormAccent) : "sky",
+    accent: normalizeHex(row.accent),
   };
 }
 
