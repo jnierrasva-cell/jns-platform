@@ -6,42 +6,13 @@ import { submitIntakeForm } from "@/app/forms/[orgSlug]/[formSlug]/actions";
 import {
   type FormAppearance,
   type FormField,
-  type FormPreset,
   DEFAULT_APPEARANCE,
+  cardSurfaceFor,
+  getContrastTextColor,
+  mutedTextFor,
   normalizeHex,
   visibleFields,
 } from "@/lib/forms/fields";
-
-const PRESET: Record<FormPreset, { page: string; card: string; text: string; muted: string; input: string }> = {
-  light: {
-    page: "bg-[#F4F6FB] text-slate-900",
-    card: "border-slate-200/80 bg-white",
-    text: "text-slate-900",
-    muted: "text-slate-500",
-    input: "border-slate-200 bg-white text-slate-900",
-  },
-  soft: {
-    page: "bg-[#F7F3EE] text-stone-900",
-    card: "border-stone-200 bg-[#FFFCF8]",
-    text: "text-stone-900",
-    muted: "text-stone-500",
-    input: "border-stone-200 bg-white text-stone-900",
-  },
-  clean: {
-    page: "bg-white text-zinc-900",
-    card: "border-zinc-200 bg-white shadow-none",
-    text: "text-zinc-900",
-    muted: "text-zinc-500",
-    input: "border-zinc-200 bg-white text-zinc-900",
-  },
-  dark: {
-    page: "bg-[#0B132B] text-slate-100",
-    card: "border-slate-700 bg-[#111827]",
-    text: "text-slate-100",
-    muted: "text-slate-400",
-    input: "border-slate-600 bg-slate-900 text-slate-100",
-  },
-};
 
 export function IntakeFormClient({
   orgSlug,
@@ -67,8 +38,14 @@ export function IntakeFormClient({
   appearance?: FormAppearance | null;
 }) {
   const look = appearance || DEFAULT_APPEARANCE;
-  const theme = PRESET[look.preset] || PRESET.light;
-  const accent = normalizeHex(look.accent);
+  const accent = normalizeHex(look.accent, DEFAULT_APPEARANCE.accent);
+  const background = normalizeHex(look.background, DEFAULT_APPEARANCE.background);
+  const card = cardSurfaceFor(background);
+  const text = getContrastTextColor(card);
+  const muted = mutedTextFor(card);
+  const buttonText = getContrastTextColor(accent);
+  const pageText = getContrastTextColor(background);
+  const border = text === "#ffffff" ? "rgba(255,255,255,0.16)" : "rgba(15,23,42,0.12)";
 
   const enabledFields = useMemo(() => visibleFields(fields || []), [fields]);
 
@@ -112,14 +89,15 @@ export function IntakeFormClient({
   }
 
   const shell = (children: React.ReactNode) => (
-    <div className={`min-h-screen ${theme.page}`}>
+    <div className="min-h-screen" style={{ backgroundColor: background, color: pageText }}>
       <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4 py-10 sm:px-6">
         {children}
-        <p className={`mt-8 text-center text-[11px] ${theme.muted}`}>
+        <p className="mt-8 text-center text-[11px]" style={{ color: muted }}>
           Powered by{" "}
           <a
             href="https://jnsystem.app"
             className="font-medium underline-offset-2 hover:underline"
+            style={{ color: pageText }}
             target="_blank"
             rel="noreferrer"
           >
@@ -140,50 +118,52 @@ export function IntakeFormClient({
           className="mb-4 max-h-14 w-auto max-w-[200px] object-contain"
         />
       ) : (
-        <p className={`text-xs font-semibold uppercase tracking-[0.14em] ${theme.muted}`}>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: muted }}>
           {businessName}
         </p>
       )}
       {logoUrl ? (
-        <p className={`text-sm font-medium ${theme.muted}`}>{businessName}</p>
+        <p className="text-sm font-medium" style={{ color: muted }}>{businessName}</p>
       ) : null}
     </div>
   );
 
   if (done) {
     return shell(
-      <div className={`rounded-2xl border p-8 text-center shadow-sm ${theme.card}`}>
+      <div
+        className="rounded-2xl border p-8 text-center shadow-sm"
+        style={{ backgroundColor: card, borderColor: border, color: text }}
+      >
         {brandHeader}
-        <h1 className={`mt-4 text-2xl font-semibold tracking-tight ${theme.text}`}>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight" style={{ color: text }}>
           Thank you
         </h1>
-        <p className={`mt-3 text-sm leading-relaxed ${theme.muted}`}>
-          {successMessage ||
-            "We received your submission and will be in touch."}
+        <p className="mt-3 text-sm leading-relaxed" style={{ color: muted }}>
+          {successMessage || "We received your submission and will be in touch."}
         </p>
       </div>,
     );
   }
 
   return shell(
-    <div className={`rounded-2xl border p-6 shadow-sm sm:p-8 ${theme.card}`}>
+    <div
+      className="rounded-2xl border p-6 shadow-sm sm:p-8"
+      style={{ backgroundColor: card, borderColor: border, color: text }}
+    >
       {brandHeader}
-      <h1 className={`mt-4 text-center text-2xl font-semibold tracking-tight ${theme.text}`}>
+      <h1 className="mt-4 text-center text-2xl font-semibold tracking-tight" style={{ color: text }}>
         {headline?.trim() || formName}
       </h1>
-      <p className={`mt-2 text-center text-sm leading-relaxed ${theme.muted}`}>
-        {description?.trim() ||
-          `Send a message to ${businessName}. We’ll follow up soon.`}
+      <p className="mt-2 text-center text-sm leading-relaxed" style={{ color: muted }}>
+        {description?.trim() || `Send a message to ${businessName}. We’ll follow up soon.`}
       </p>
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-4">
         {enabledFields.map((field) => (
           <div key={field.id} className="flex flex-col gap-1.5">
-            <label className={`text-sm font-medium ${theme.text}`}>
+            <label className="text-sm font-medium" style={{ color: text }}>
               {field.label}
-              {field.required ? (
-                <span className={theme.muted}> *</span>
-              ) : null}
+              {field.required ? <span style={{ color: muted }}> *</span> : null}
             </label>
             {field.type === "textarea" ? (
               <textarea
@@ -192,10 +172,23 @@ export function IntakeFormClient({
                 rows={4}
                 required={field.required}
                 maxLength={2000}
-                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input}`}
+                className="rounded-xl border px-3.5 py-3 text-sm outline-none transition"
+                style={{
+                  backgroundColor: text === "#ffffff" ? "rgba(15,23,42,0.35)" : "#ffffff",
+                  borderColor: border,
+                  color: text,
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = accent;
+                  e.currentTarget.style.boxShadow = `0 0 0 3px ${accent}33`;
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = border;
+                  e.currentTarget.style.boxShadow = "none";
+                }}
               />
             ) : field.type === "phone" ? (
-              <div className={`rounded-xl border px-1 py-1 ${theme.input}`}>
+              <div className="rounded-xl border px-1 py-1" style={{ borderColor: border, backgroundColor: "#ffffff" }}>
                 <CountryPhoneInput
                   value={values[field.id] || ""}
                   onChange={(v) => setField(field.id, v)}
@@ -208,7 +201,20 @@ export function IntakeFormClient({
                 onChange={(e) => setField(field.id, e.target.value)}
                 required={field.required}
                 maxLength={field.type === "email" ? 254 : 500}
-                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input}`}
+                className="rounded-xl border px-3.5 py-3 text-sm outline-none transition"
+                style={{
+                  backgroundColor: text === "#ffffff" ? "rgba(15,23,42,0.35)" : "#ffffff",
+                  borderColor: border,
+                  color: text,
+                }}
+                onFocus={(e) => {
+                  e.currentTarget.style.borderColor = accent;
+                  e.currentTarget.style.boxShadow = `0 0 0 3px ${accent}33`;
+                }}
+                onBlur={(e) => {
+                  e.currentTarget.style.borderColor = border;
+                  e.currentTarget.style.boxShadow = "none";
+                }}
               />
             )}
           </div>
@@ -223,8 +229,8 @@ export function IntakeFormClient({
         <button
           type="submit"
           disabled={isPending}
-          className="w-full rounded-xl px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60 min-h-[44px]"
-          style={{ backgroundColor: accent }}
+          className="w-full rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-60 min-h-[44px]"
+          style={{ backgroundColor: accent, color: buttonText }}
         >
           {isPending ? "Sending…" : "Submit"}
         </button>
