@@ -400,6 +400,15 @@ export function DashboardShell({
 
       <div className="border-t border-slate-100 p-2">
         <Link
+          href="/changelog"
+          className={linkClass(pathname === "/changelog")}
+          title={!showLabels ? "What's New" : undefined}
+          onClick={() => setMobileOpenPath(null)}
+        >
+          <FileText size={18} className="shrink-0 text-slate-400" />
+          {showLabels && "What's New"}
+        </Link>
+        <Link
           href="/privacy"
           className={linkClass(pathname === "/privacy")}
           title={!showLabels ? "Privacy Policy" : undefined}
