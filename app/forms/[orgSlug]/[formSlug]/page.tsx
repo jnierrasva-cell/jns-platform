@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { IntakeFormClient } from "@/components/intake-form-client";
-import { DEFAULT_FORM_FIELDS } from "@/lib/forms/fields";
+import { DEFAULT_FORM_FIELDS, extractAppearance, visibleFields } from "@/lib/forms/fields";
 import { createNoIndexMetadata } from "@/lib/seo";
 
 export const metadata = createNoIndexMetadata("Intake form");
@@ -50,6 +50,7 @@ export default async function PublicIntakeFormPage({
     Array.isArray(form.fields) && form.fields.length > 0
       ? form.fields
       : DEFAULT_FORM_FIELDS;
+  const appearance = extractAppearance(fields);
 
   return (
     <IntakeFormClient
@@ -61,7 +62,8 @@ export default async function PublicIntakeFormPage({
       headline={form.headline}
       description={form.description}
       successMessage={form.success_message}
-      fields={fields}
+      fields={visibleFields(fields)}
+      appearance={appearance}
     />
   );
 }
