@@ -420,6 +420,12 @@ export default function LandingPage() {
               Pricing
             </a>
             <Link
+              href="/changelog"
+              className="underline-offset-2 hover:text-zinc-700 hover:underline"
+            >
+              What's New
+            </Link>
+            <Link
               href="/support"
               className="underline-offset-2 hover:text-zinc-700 hover:underline"
             >
