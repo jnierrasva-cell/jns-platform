@@ -8,7 +8,8 @@ import {
   Monitor,
   Smartphone,
 } from "lucide-react";
-import type { FormField } from "@/lib/forms/fields";
+import type { FormAccent, FormAppearance, FormField, FormPreset } from "@/lib/forms/fields";
+import { DEFAULT_APPEARANCE } from "@/lib/forms/fields";
 
 export type FormDraft = {
   formId: string;
@@ -19,6 +20,7 @@ export type FormDraft = {
   fields: FormField[];
   slug: string;
   isPublished: boolean;
+  appearance: FormAppearance;
 };
 
 const inputClass =
@@ -217,6 +219,74 @@ export function FormEditorDrawer({
                   placeholder="Short intro for visitors"
                   className={`${inputClass} min-h-0`}
                 />
+              </div>
+
+              <div>
+                <p className="text-xs font-medium text-slate-700">Look</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(["light", "soft", "clean", "dark"] as FormPreset[]).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() =>
+                        setDraft((d) =>
+                          d
+                            ? {
+                                ...d,
+                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), preset },
+                              }
+                            : d,
+                        )
+                      }
+                      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${
+                        (draft.appearance?.preset || "light") === preset
+                          ? "border-slate-900 bg-slate-900 text-white"
+                          : "border-slate-200 bg-white text-slate-600"
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(["sky", "emerald", "violet", "rose", "slate", "amber"] as FormAccent[]).map((accent) => (
+                    <button
+                      key={accent}
+                      type="button"
+                      aria-label={accent}
+                      onClick={() =>
+                        setDraft((d) =>
+                          d
+                            ? {
+                                ...d,
+                                appearance: { ...(d.appearance || DEFAULT_APPEARANCE), accent },
+                              }
+                            : d,
+                        )
+                      }
+                      className={`h-7 w-7 rounded-full border-2 ${
+                        (draft.appearance?.accent || "sky") === accent
+                          ? "border-slate-900"
+                          : "border-transparent"
+                      } ${
+                        accent === "sky"
+                          ? "bg-sky-500"
+                          : accent === "emerald"
+                            ? "bg-emerald-500"
+                            : accent === "violet"
+                              ? "bg-violet-500"
+                              : accent === "rose"
+                                ? "bg-rose-500"
+                                : accent === "slate"
+                                  ? "bg-slate-700"
+                                  : "bg-amber-500"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-[11px] text-slate-400">
+                  Public forms show a small “Powered by JNS” watermark.
+                </p>
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-600">
@@ -425,7 +495,19 @@ export function FormEditorDrawer({
                   <button
                     type="button"
                     disabled
-                    className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-semibold text-white opacity-90"
+                    className={`w-full rounded-xl py-2.5 text-sm font-semibold text-white opacity-90 ${
+                      (draft.appearance?.accent || "sky") === "emerald"
+                        ? "bg-emerald-600"
+                        : (draft.appearance?.accent || "sky") === "violet"
+                          ? "bg-violet-600"
+                          : (draft.appearance?.accent || "sky") === "rose"
+                            ? "bg-rose-600"
+                            : (draft.appearance?.accent || "sky") === "slate"
+                              ? "bg-slate-800"
+                              : (draft.appearance?.accent || "sky") === "amber"
+                                ? "bg-amber-600"
+                                : "bg-sky-600"
+                    }`}
                   >
                     Submit
                   </button>
