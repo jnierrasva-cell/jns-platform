@@ -11,7 +11,11 @@ import {
   exportFormSubmissionsCsv,
 } from "@/app/dashboard/forms/actions";
 import {
+  DEFAULT_APPEARANCE,
   DEFAULT_FORM_FIELDS,
+  extractAppearance,
+  stripAppearance,
+  withAppearance,
   type FormField,
 } from "@/lib/forms/fields";
 import {
@@ -84,16 +88,18 @@ export function FormsClient({
   }
 
   function openEditor(form: FormRow) {
+    const rawFields =
+      form.fields && form.fields.length > 0
+        ? form.fields.map((f) => ({ ...f }))
+        : DEFAULT_FORM_FIELDS.map((f) => ({ ...f }));
     setDraft({
       formId: form.id,
       name: form.name,
       headline: form.headline ?? "",
       description: form.description ?? "",
       successMessage: form.success_message ?? "",
-      fields:
-        form.fields && form.fields.length > 0
-          ? form.fields.map((f) => ({ ...f }))
-          : DEFAULT_FORM_FIELDS.map((f) => ({ ...f })),
+      fields: stripAppearance(rawFields),
+      appearance: extractAppearance(form.fields || rawFields),
       slug: form.slug,
       isPublished: form.is_published,
     });
@@ -145,7 +151,7 @@ export function FormsClient({
         successMessage: draft.successMessage,
         headline: draft.headline,
         description: draft.description,
-        fields: draft.fields,
+        fields: withAppearance(draft.fields, draft.appearance || DEFAULT_APPEARANCE),
       });
       if (!result.ok) {
         setError(result.error);
@@ -160,7 +166,7 @@ export function FormsClient({
                 success_message: draft.successMessage,
                 headline: draft.headline || null,
                 description: draft.description || null,
-                fields: draft.fields,
+                fields: withAppearance(draft.fields, draft.appearance || DEFAULT_APPEARANCE),
               }
             : f,
         ),
