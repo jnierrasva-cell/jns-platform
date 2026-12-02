@@ -4,46 +4,13 @@ import { useMemo, useState, useTransition } from "react";
 import { CountryPhoneInput } from "@/components/country-phone-input";
 import { submitIntakeForm } from "@/app/forms/[orgSlug]/[formSlug]/actions";
 import {
-  type FormAccent,
   type FormAppearance,
   type FormField,
   type FormPreset,
   DEFAULT_APPEARANCE,
+  normalizeHex,
   visibleFields,
 } from "@/lib/forms/fields";
-
-const ACCENT: Record<FormAccent, { button: string; ring: string; focus: string }> = {
-  sky: {
-    button: "bg-sky-600 hover:bg-sky-700",
-    ring: "focus:border-sky-300 focus:ring-sky-100",
-    focus: "focus:border-sky-300 focus:ring-2 focus:ring-sky-100",
-  },
-  emerald: {
-    button: "bg-emerald-600 hover:bg-emerald-700",
-    ring: "focus:border-emerald-300 focus:ring-emerald-100",
-    focus: "focus:border-emerald-300 focus:ring-2 focus:ring-emerald-100",
-  },
-  violet: {
-    button: "bg-violet-600 hover:bg-violet-700",
-    ring: "focus:border-violet-300 focus:ring-violet-100",
-    focus: "focus:border-violet-300 focus:ring-2 focus:ring-violet-100",
-  },
-  rose: {
-    button: "bg-rose-600 hover:bg-rose-700",
-    ring: "focus:border-rose-300 focus:ring-rose-100",
-    focus: "focus:border-rose-300 focus:ring-2 focus:ring-rose-100",
-  },
-  slate: {
-    button: "bg-slate-800 hover:bg-slate-900",
-    ring: "focus:border-slate-300 focus:ring-slate-100",
-    focus: "focus:border-slate-300 focus:ring-2 focus:ring-slate-100",
-  },
-  amber: {
-    button: "bg-amber-600 hover:bg-amber-700",
-    ring: "focus:border-amber-300 focus:ring-amber-100",
-    focus: "focus:border-amber-300 focus:ring-2 focus:ring-amber-100",
-  },
-};
 
 const PRESET: Record<FormPreset, { page: string; card: string; text: string; muted: string; input: string }> = {
   light: {
@@ -101,7 +68,7 @@ export function IntakeFormClient({
 }) {
   const look = appearance || DEFAULT_APPEARANCE;
   const theme = PRESET[look.preset] || PRESET.light;
-  const accent = ACCENT[look.accent] || ACCENT.sky;
+  const accent = normalizeHex(look.accent);
 
   const enabledFields = useMemo(() => visibleFields(fields || []), [fields]);
 
@@ -225,7 +192,7 @@ export function IntakeFormClient({
                 rows={4}
                 required={field.required}
                 maxLength={2000}
-                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input} ${accent.focus}`}
+                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input}`}
               />
             ) : field.type === "phone" ? (
               <div className={`rounded-xl border px-1 py-1 ${theme.input}`}>
@@ -241,7 +208,7 @@ export function IntakeFormClient({
                 onChange={(e) => setField(field.id, e.target.value)}
                 required={field.required}
                 maxLength={field.type === "email" ? 254 : 500}
-                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input} ${accent.focus}`}
+                className={`rounded-xl border px-3.5 py-3 text-sm outline-none transition focus:ring-2 ${theme.input}`}
               />
             )}
           </div>
@@ -256,7 +223,8 @@ export function IntakeFormClient({
         <button
           type="submit"
           disabled={isPending}
-          className={`w-full rounded-xl px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60 min-h-[44px] ${accent.button}`}
+          className="w-full rounded-xl px-4 py-3 text-sm font-semibold text-white transition disabled:opacity-60 min-h-[44px]"
+          style={{ backgroundColor: accent }}
         >
           {isPending ? "Sending…" : "Submit"}
         </button>
