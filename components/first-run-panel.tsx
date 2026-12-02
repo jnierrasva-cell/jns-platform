@@ -70,11 +70,10 @@ export function FirstRunPanel({
               First 10 minutes · {orgName}
             </p>
             <h2 className="mt-2 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
-              Get your first inquiry handled automatically
+              Get your first client in the list
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
-              Connect your inbox, add one rule, then switch on auto-reply. That
-              loop is the core of JNS.
+              Share a form or your public booking page so a new inquiry creates a contact. Email rules and auto-reply come after that — they are optional.
             </p>
           </div>
           <button
@@ -164,20 +163,18 @@ export function FirstRunPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3 sm:px-6">
         {planIsNone ? (
           <p className="text-xs text-slate-500">
-            Contacts, bookings, email rules, and auto-reply work on the free
-            tier. Upgrade under{" "}
+            Start with contacts, bookings, and forms. Upgrade under{" "}
             <Link
               href="/dashboard/billing"
               className="font-medium text-slate-800 underline underline-offset-2"
             >
               Billing
             </Link>{" "}
-            when you need team seats, SMS reminders, or higher limits.
+            when you need more seats, SMS reminders, or higher limits.
           </p>
         ) : (
           <p className="text-xs text-slate-500">
-            You can finish this later — explore the rest of the workspace
-            anytime.
+            You can finish this later — explore the rest of the workspace anytime.
           </p>
         )}
         <button
