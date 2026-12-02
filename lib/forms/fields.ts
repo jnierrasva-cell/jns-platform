@@ -43,23 +43,54 @@ export type FormPreset = "light" | "soft" | "clean" | "dark";
 
 export type FormAppearance = {
   preset: FormPreset;
-  accent: string; // hex, e.g. #0284c7
+  accent: string;
+  background: string;
+};
+
+export const PRESET_BACKGROUND: Record<FormPreset, string> = {
+  light: "#f4f6fb",
+  soft: "#f7f3ee",
+  clean: "#ffffff",
+  dark: "#0b132b",
 };
 
 export const DEFAULT_APPEARANCE: FormAppearance = {
   preset: "light",
   accent: "#0284c7",
+  background: PRESET_BACKGROUND.light,
 };
 
 export const ACCENT_PALETTE = [
-  "#0284c7", // sky
-  "#059669", // emerald
-  "#7c3aed", // violet
-  "#e11d48", // rose
-  "#0f172a", // slate
-  "#d97706", // amber
-  "#0B132B",
+  "#0284c7",
+  "#059669",
+  "#7c3aed",
+  "#e11d48",
+  "#0f172a",
+  "#d97706",
+  "#0b132b",
   "#111827",
+] as const;
+
+export const BACKGROUND_PALETTE = [
+  "#f4f6fb",
+  "#f7f3ee",
+  "#ffffff",
+  "#0b132b",
+  "#111827",
+  "#f8fafc",
+  "#ecfeff",
+  "#fef3c7",
+] as const;
+
+export const MORE_COLORS = [
+  "#0284c7", "#0ea5e9", "#38bdf8", "#0369a1",
+  "#059669", "#10b981", "#34d399", "#047857",
+  "#7c3aed", "#8b5cf6", "#a78bfa", "#6d28d9",
+  "#e11d48", "#f43f5e", "#fb7185", "#be123c",
+  "#d97706", "#f59e0b", "#fbbf24", "#b45309",
+  "#0f172a", "#1e293b", "#334155", "#64748b",
+  "#ffffff", "#f8fafc", "#f4f6fb", "#f7f3ee",
+  "#ecfeff", "#fef3c7", "#fce7f3", "#e0e7ff",
 ] as const;
 
 const NAMED_ACCENT: Record<string, string> = {
@@ -73,25 +104,61 @@ const NAMED_ACCENT: Record<string, string> = {
 
 const PRESETS = new Set<FormPreset>(["light", "soft", "clean", "dark"]);
 
-export function normalizeHex(value: unknown): string {
-  if (typeof value !== "string") return DEFAULT_APPEARANCE.accent;
+export function tryParseHex(value: unknown): string | null {
+  if (typeof value !== "string") return null;
   const named = NAMED_ACCENT[value.trim().toLowerCase()];
   if (named) return named;
   let v = value.trim();
+  if (!v) return null;
   if (!v.startsWith("#")) v = `#${v}`;
   if (/^#[0-9a-fA-F]{3}$/.test(v)) {
     v = `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`;
   }
   if (/^#[0-9a-fA-F]{6}$/.test(v)) return v.toLowerCase();
-  return DEFAULT_APPEARANCE.accent;
+  return null;
+}
+
+export function normalizeHex(value: unknown, fallback = DEFAULT_APPEARANCE.accent): string {
+  return tryParseHex(value) ?? fallback;
+}
+
+export function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const normalized = tryParseHex(hex);
+  if (!normalized) return null;
+  return {
+    r: parseInt(normalized.slice(1, 3), 16),
+    g: parseInt(normalized.slice(3, 5), 16),
+    b: parseInt(normalized.slice(5, 7), 16),
+  };
+}
+
+export function getContrastTextColor(hex: string): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return "#0f172a";
+  const yiq = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+  return yiq >= 128 ? "#0f172a" : "#ffffff";
+}
+
+export function isDarkHex(hex: string): boolean {
+  return getContrastTextColor(hex) === "#ffffff";
+}
+
+export function cardSurfaceFor(background: string): string {
+  return isDarkHex(background) ? "#111827" : "#ffffff";
+}
+
+export function mutedTextFor(background: string): string {
+  return isDarkHex(background) ? "#94a3b8" : "#64748b";
 }
 
 export function parseAppearance(raw: unknown): FormAppearance {
   if (!raw || typeof raw !== "object") return DEFAULT_APPEARANCE;
   const row = raw as Partial<FormAppearance>;
+  const preset = PRESETS.has(row.preset as FormPreset) ? (row.preset as FormPreset) : "light";
   return {
-    preset: PRESETS.has(row.preset as FormPreset) ? (row.preset as FormPreset) : "light",
-    accent: normalizeHex(row.accent),
+    preset,
+    accent: normalizeHex(row.accent, DEFAULT_APPEARANCE.accent),
+    background: normalizeHex(row.background, PRESET_BACKGROUND[preset]),
   };
 }
 
