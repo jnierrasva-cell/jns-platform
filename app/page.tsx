@@ -1,37 +1,44 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Check, Mail, Plug, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Mail, Plug, Users, Inbox, FileText } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { PricingCheckoutButton } from "@/components/pricing-checkout-button";
 import { createPublicMetadata, PRODUCTION_SITE_URL } from "@/lib/seo";
 
 export const metadata = createPublicMetadata({
-  title: "JNS – Simple CRM for Service Businesses | Inbox & Bookings",
+  title: "JNS – Simple CRM for Service Businesses | Contacts, Bookings & Follow-up",
   description:
-    "Stop losing inquiries in your inbox. JNS turns them into a clean client list — bookings, forms, and follow-up without the bloated marketing suite.",
+    "One place for client records, bookings, forms, and controlled email follow-up. Built for non-technical owners of local service businesses.",
   pathname: "/",
 });
 
 const features = [
   {
     icon: Users,
-    title: "Client records and pipeline",
-    body: "Keep contact details, notes, and pipeline history together. Email rules route inquiries, while unmatched messages stay in a review inbox.",
+    title: "Client records that stay clean",
+    body: "Contacts, notes, and pipeline stages in one list. New people come from forms or bookings — you decide what else gets added.",
   },
   {
     icon: CalendarDays,
-    title: "Bookings and reminders",
-    body: "Share a public booking page, manage appointments, and connect Google Calendar. SMS reminders are available with eligible plans and connected services.",
+    title: "Bookings that create the record",
+    body: "Share a public booking page. Appointments land on the same client record and can sync to Google Calendar.",
   },
   {
     icon: Mail,
-    title: "Intake forms into contacts",
-    body: "Collect inquiries through published forms and turn submissions into contact records for follow-up.",
+    title: "Forms that become contacts",
+    body: "Publish an intake form. Submissions create or update the client so follow-up starts from one place, not an email thread.",
   },
   {
-    icon: Plug,
-    title: "Follow-up and team workflows",
-    body: "Configure email rules and optional auto-replies, share team procedures, and connect the tools your workflows use.",
+    icon: Inbox,
+    title: "Follow-up you control",
+    body: "Email rules and an unmatched inbox. Not every message becomes a lead. Optional auto-replies and templates for the ones you want to answer.",
   },
+];
+
+const whoFor = [
+  { label: "Gyms & studios", use: "Capture class or session inquiries and keep bookings next to the client." },
+  { label: "Salons & spas", use: "One booking link and intake form so DMs and emails don't disappear." },
+  { label: "Clinics & practices", use: "Intake forms and appointment reminders without a full practice system." },
+  { label: "Other local services", use: "Contacts, bookings, and simple follow-up rules in one workspace." },
 ];
 
 const plans = [
@@ -80,32 +87,10 @@ const plans = [
       "More seats included",
       "Higher automation and form limits",
       "Priority onboarding support",
-      "Specialty integrations (e.g. class software) as available",
+      "Specialty integrations as available",
     ],
   },
 ];
-
-/** Real dashboard screenshot from public/dashboard-hero.jpg */
-function ProductPreview() {
-  return (
-    <div className="relative">
-      <div
-        className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-sky-500/25 via-transparent to-indigo-500/15 blur-2xl"
-        aria-hidden
-      />
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white shadow-[0_40px_100px_-20px_rgba(0,0,0,0.55)] ring-1 ring-white/10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/dashboard-hero.jpg"
-          alt="JNS workspace — clients, schedule, autopilot, and pipeline"
-          width={1400}
-          height={680}
-          className="h-auto w-full object-cover object-left-top"
-        />
-      </div>
-    </div>
-  );
-}
 
 export default function LandingPage() {
   const structuredData = {
@@ -151,8 +136,8 @@ export default function LandingPage() {
             <a href="#product" className="transition hover:text-white">
               Product
             </a>
-            <a href="#how" className="transition hover:text-white">
-              How it works
+            <a href="#who" className="transition hover:text-white">
+              Who it's for
             </a>
             <a href="#pricing" className="transition hover:text-white">
               Pricing
@@ -176,57 +161,70 @@ export default function LandingPage() {
       </header>
 
       <main>
+        {/* Hero — 5-second test: outcome + audience, no screenshot */}
         <section className="relative overflow-hidden bg-[#060b18]">
           <div
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(56,189,248,0.18),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(99,102,241,0.15),_transparent_50%)]"
             aria-hidden
           />
-          <div className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-16 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:items-center lg:gap-10 lg:pb-28 lg:pt-20">
-            <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200">
-                Inbox · bookings · follow-up — without the suite bloat
-              </p>
-              <h1 className="mt-6 max-w-xl text-[2.35rem] font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl sm:leading-[1.08]">
-                The simple ops workspace for service businesses
-              </h1>
-              <p className="mt-5 max-w-md text-[15px] leading-7 text-slate-300">
-                Turn inquiries into a clean client list. Bookings, forms, and
-                email rules you control — not another bloated marketing platform.
-              </p>
-              <div className="mt-9 flex flex-wrap items-center gap-3">
-                <Link
-                  href="/login"
-                  className="inline-flex h-11 items-center gap-2 rounded-full bg-sky-500 px-6 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:bg-sky-400"
-                >
-                  Start 14-day free trial
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <a
-                  href="#pricing"
-                  className="inline-flex h-11 items-center rounded-full border border-white/20 bg-white/5 px-5 text-sm font-medium text-white transition hover:bg-white/10"
-                >
-                  See pricing
-                </a>
-              </div>
-              <p className="mt-5 text-xs leading-5 text-slate-400">
-                No card required. Full Pro for 14 days, then Free forever for
-                contacts, bookings, and email rules — upgrade only when you need
-                more seats or SMS.
-              </p>
+          <div className="relative mx-auto max-w-3xl px-5 pb-20 pt-16 text-center lg:pb-28 lg:pt-24">
+            <p className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs font-medium text-sky-200">
+              For local service businesses
+            </p>
+            <h1 className="mt-6 text-[2.4rem] font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl sm:leading-[1.08]">
+              Keep every inquiry, booking, and follow-up in one place.
+            </h1>
+            <p className="mx-auto mt-5 max-w-xl text-[15px] leading-7 text-slate-300 sm:text-base">
+              Forms and public bookings create clean client records. Email rules decide who gets a reply. Built for non-technical owners who don't want another marketing suite.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/login"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-sky-500 px-6 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:bg-sky-400"
+              >
+                Start 14-day free trial
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <a
+                href="#pricing"
+                className="inline-flex h-11 items-center rounded-full border border-white/20 bg-white/5 px-5 text-sm font-medium text-white transition hover:bg-white/10"
+              >
+                See pricing
+              </a>
             </div>
-            <ProductPreview />
+            <p className="mt-5 text-xs leading-5 text-slate-400">
+              No card required. Full Pro for 14 days, then Free for contacts, bookings, and email rules — upgrade only when you need more seats or SMS.
+            </p>
+          </div>
+        </section>
+
+        {/* Who it's for — answers "what will I do with this" without locking to one vertical */}
+        <section id="who" className="border-t border-zinc-200/80 bg-white">
+          <div className="mx-auto max-w-5xl px-5 py-16">
+            <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
+              What owners actually do with it
+            </h2>
+            <p className="mt-3 max-w-2xl text-[15px] leading-7 text-zinc-600">
+              One workspace. Different businesses use different pieces first.
+            </p>
+            <div className="mt-10 grid gap-4 sm:grid-cols-2">
+              {whoFor.map((item) => (
+                <div key={item.label} className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-5">
+                  <p className="text-sm font-semibold text-zinc-900">{item.label}</p>
+                  <p className="mt-1.5 text-sm leading-6 text-zinc-600">{item.use}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
         <section id="product" className="border-t border-zinc-200/80 bg-white">
           <div className="mx-auto max-w-5xl px-5 py-20">
             <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
-              Client management and business workflows, together
+              The pieces that stay together
             </h2>
             <p className="mt-3 max-w-2xl text-[15px] leading-7 text-zinc-600">
-              Bring client records and pipeline activity together with bookings,
-              intake forms, and follow-ups. Connect the tools and team processes
-              you already use to organize everyday business operations.
+              Client records, bookings, forms, and follow-up rules live in the same workspace so you stop retyping and stop losing people in inboxes.
             </p>
             <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-200 sm:grid-cols-2">
               {features.map((feature) => {
@@ -285,15 +283,29 @@ export default function LandingPage() {
           </ol>
         </section>
 
+        {/* Trust — professional, non-ego */}
+        <section className="border-t border-zinc-200/80 bg-zinc-50">
+          <div className="mx-auto max-w-3xl px-5 py-16 text-center">
+            <h2 className="text-xl font-semibold tracking-tight text-zinc-900">
+              Built and supported by the person who ships it
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-zinc-600">
+              JNS is built by a virtual assistant who works with service-business owners every day. You get direct access to the person who maintains the product — not a ticket queue. Questions go to{" "}
+              <a href="mailto:support@jnsystem.app" className="font-medium text-sky-700 underline-offset-2 hover:underline">
+                support@jnsystem.app
+              </a>
+              .
+            </p>
+          </div>
+        </section>
+
         <section id="pricing" className="border-t border-zinc-200/80 bg-white">
           <div className="mx-auto max-w-5xl px-5 py-20">
             <h2 className="text-2xl font-semibold tracking-tight text-zinc-900 sm:text-[1.75rem]">
               Simple pricing
             </h2>
             <p className="mt-3 max-w-2xl text-[15px] leading-7 text-zinc-600">
-              14-day Pro trial on every new workspace (no card). Then Free for
-              contacts, bookings, and email rules — or subscribe monthly. SMS uses
-              your own Twilio account.
+              14-day Pro trial on every new workspace (no card). Then Free for contacts, bookings, and email rules — or subscribe monthly. SMS uses your own Twilio account.
             </p>
             <div className="mt-12 grid gap-6 lg:grid-cols-3">
               {plans.map((plan) => (
@@ -372,9 +384,7 @@ export default function LandingPage() {
               ))}
             </div>
             <p className="mt-10 text-xs leading-5 text-zinc-500">
-              Prices in USD, billed monthly. Card checkout via Lemon Squeezy.
-              Philippines bank or e-wallet: pay manually, then we activate your
-              plan. Each workspace has its own plan and trial.
+              Prices in USD, billed monthly. Card checkout via Lemon Squeezy. Philippines bank or e-wallet: pay manually, then we activate your plan. Each workspace has its own plan and trial.
             </p>
           </div>
         </section>
@@ -386,8 +396,7 @@ export default function LandingPage() {
                 Ready to try Pro free for 14 days
               </h2>
               <p className="mt-2 max-w-md text-sm leading-6 text-slate-400">
-                No card. Keep Free features after the trial; upgrade when you need
-                more seats or SMS.
+                No card. Keep Free features after the trial; upgrade when you need more seats or SMS.
               </p>
             </div>
             <Link
