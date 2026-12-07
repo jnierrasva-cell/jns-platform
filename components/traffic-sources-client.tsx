@@ -28,10 +28,9 @@ export function TrafficSourcesClient({
   const [copied, setCopied] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const baseUrl =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : "https://www.jnsystem.app";
+  // Always generate public links on the custom domain.
+  // Never use the Vercel preview host.
+  const baseUrl = "https://www.jnsystem.app";
 
   const builtUrl = refName.trim()
     ? `${baseUrl}/?ref=${encodeURIComponent(refName.trim())}`
