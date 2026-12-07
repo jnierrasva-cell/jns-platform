@@ -45,11 +45,20 @@ export function createPublicMetadata({
       url,
       siteName: "JNS Systems",
       type: "website",
+      images: [
+        {
+          url: "/jns-logo.png",
+          width: 1200,
+          height: 630,
+          alt: "JNS Systems",
+        },
+      ],
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       title,
       description,
+      images: ["/jns-logo.png"],
     },
   };
 }
