@@ -28,6 +28,7 @@ import {
   Settings,
   CheckSquare,
   DollarSign,
+  BarChart3,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BrandMark } from "@/components/brand-mark";
@@ -98,7 +99,6 @@ function buildWorkNav(peopleLabel: string, showFinancials: boolean): NavItem[] {
     { label: "Docs", href: "/dashboard/sops", icon: BookOpen },
   ];
   if (showFinancials) {
-    // After Tasks — operational cashflow sits with day-to-day work
     const tasksIdx = items.findIndex((i) => i.href === "/dashboard/tasks");
     items.splice(tasksIdx + 1, 0, {
       label: "Financials",
@@ -276,7 +276,7 @@ export function DashboardShell({
         {showLabels && (
           <>
             {orgLogoUrl && (
-              <div className="mt-3 flex justify-start">
+              <div className="mt-3 flex justify-start">{
                 <Image
                   src={orgLogoUrl}
                   alt=""
@@ -379,22 +379,40 @@ export function DashboardShell({
         )}
 
         {isPlatformAdmin && (
-          <Link
-            href="/dashboard/admin"
-            className={linkClass(pathname.startsWith("/dashboard/admin"))}
-            title={!showLabels ? "JNS Admin" : undefined}
-            onClick={() => setMobileOpenPath(null)}
-          >
-            <Shield
-              size={18}
-              className={`shrink-0 ${
-                pathname.startsWith("/dashboard/admin")
-                  ? "text-sky-600"
-                  : "text-slate-400"
-              }`}
-            />
-            {showLabels && "JNS Admin"}
-          </Link>
+          <>
+            <Link
+              href="/dashboard/admin"
+              className={linkClass(pathname.startsWith("/dashboard/admin") && !pathname.startsWith("/dashboard/admin/traffic"))}
+              title={!showLabels ? "JNS Admin" : undefined}
+              onClick={() => setMobileOpenPath(null)}
+            >
+              <Shield
+                size={18}
+                className={`shrink-0 ${
+                  pathname.startsWith("/dashboard/admin") && !pathname.startsWith("/dashboard/admin/traffic")
+                    ? "text-sky-600"
+                    : "text-slate-400"
+                }`}
+              />
+              {showLabels && "JNS Admin"}
+            </Link>
+            <Link
+              href="/dashboard/admin/traffic"
+              className={linkClass(pathname.startsWith("/dashboard/admin/traffic"))}
+              title={!showLabels ? "Traffic Sources" : undefined}
+              onClick={() => setMobileOpenPath(null)}
+            >
+              <BarChart3
+                size={18}
+                className={`shrink-0 ${
+                  pathname.startsWith("/dashboard/admin/traffic")
+                    ? "text-sky-600"
+                    : "text-slate-400"
+                }`}
+              />
+              {showLabels && "Traffic Sources"}
+            </Link>
+          </>
         )}
       </nav>
 
