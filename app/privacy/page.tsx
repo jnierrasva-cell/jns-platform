@@ -29,7 +29,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="mt-2 text-sm text-zinc-500">
-          Last updated: October 30, 2026
+          Last updated: December 7, 2026
         </p>
 
         <div className="mt-10 space-y-8 text-sm leading-6 text-zinc-700">
@@ -78,6 +78,15 @@ export default function PrivacyPage() {
                 <strong>Usage and technical data:</strong> logs, device/browser
                 type, IP address, and approximate location for security and
                 reliability
+              </li>
+              <li>
+                <strong>Attribution data:</strong> if you arrive via a tracked
+                link (for example a LinkedIn post), we store a first-party
+                cookie for up to 30 days with the source, medium, campaign,
+                referrer, and landing page so we can see which channels produce
+                trials. This is used only for internal reporting by JNS and is
+                never shown to other customers. We do not store your IP address
+                in the attribution record.
               </li>
             </ul>
           </section>
