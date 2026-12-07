@@ -42,6 +42,31 @@ export type VisitSummary = {
   visits: number;
 };
 
+function MigrationRequired() {
+  return (
+    <div className="mx-auto max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+      <p className="font-semibold">Database migration needed</p>
+      <p className="mt-2">
+        Traffic Sources is deployed, but the attribution columns do not exist
+        in Supabase yet. Run the SQL in{" "}
+        <code className="rounded bg-amber-100 px-1 py-0.5 text-xs">
+          scripts/sql/traffic-sources.sql
+        </code>{" "}
+        in the Supabase SQL editor, then reload this page.
+      </p>
+      <p className="mt-3 text-xs text-amber-800">
+        That script adds the first-touch columns on{" "}
+        <code className="rounded bg-amber-100 px-1">organizations</code> and
+        creates the <code className="rounded bg-amber-100 px-1">traffic_visits</code>{" "}
+        table.
+      </p>
+      <Link href="/dashboard/admin" className="mt-4 inline-block underline">
+        ← Back to JNS Command
+      </Link>
+    </div>
+  );
+}
+
 export default async function TrafficSourcesPage({
   searchParams,
 }: {
@@ -87,6 +112,14 @@ export default async function TrafficSourcesPage({
   const { data: orgs, error: orgError } = await orgQuery;
 
   if (orgError) {
+    const msg = orgError.message || "";
+    if (
+      msg.includes("attribution_source") ||
+      msg.includes("does not exist") ||
+      msg.includes("column")
+    ) {
+      return <MigrationRequired />;
+    }
     return (
       <div className="text-sm text-red-600">
         Could not load workspaces: {orgError.message}
@@ -158,14 +191,15 @@ export default async function TrafficSourcesPage({
       : rows.filter((r) => r.source === sourceFilter || r.ref === sourceFilter);
 
   let visitSummaries: VisitSummary[] = [];
-  try {
-    const { data: visits } = await admin
-      .from("traffic_visits")
-      .select("source, ref, visitor_id")
-      .order("created_at", { ascending: false })
-      .limit(5000);
+  const { data: visits, error: visitError } = await admin
+    .from("traffic_visits")
+    .select("source, ref, visitor_id")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+
+  if (!visitError && visits) {
     const map = new Map<string, Set<string>>();
-    for (const v of visits ?? []) {
+    for (const v of visits) {
       const key = v.ref || v.source || "direct / unknown";
       if (!map.has(key)) map.set(key, new Set());
       map.get(key)!.add(v.visitor_id as string);
@@ -173,8 +207,6 @@ export default async function TrafficSourcesPage({
     visitSummaries = Array.from(map.entries())
       .map(([source, set]) => ({ source, visits: set.size }))
       .sort((a, b) => b.visits - a.visits);
-  } catch {
-    // table may not exist yet
   }
 
   const sources = Array.from(new Set(rows.map((r) => r.source))).sort();
