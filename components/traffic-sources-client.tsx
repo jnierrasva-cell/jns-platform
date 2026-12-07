@@ -32,8 +32,26 @@ export function TrafficSourcesClient({
   // Never use the Vercel preview host.
   const baseUrl = "https://www.jnsystem.app";
 
-  const builtUrl = refName.trim()
-    ? `${baseUrl}/?ref=${encodeURIComponent(refName.trim())}`
+  // Keep refs short and clean. If someone pastes a full URL, strip it to a slug.
+  function cleanRef(raw: string) {
+    let s = raw.trim();
+    if (!s) return "";
+    try {
+      if (s.includes("://")) {
+        const u = new URL(s);
+        s = u.pathname.replace(/^\/+|\/+$/g, "") || u.hostname.replace(/^www\./, "");
+      }
+    } catch {}
+    s = s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40);
+    return s || "link";
+  }
+  const clean = cleanRef(refName);
+  const builtUrl = clean
+    ? `${baseUrl}/?ref=${clean}`
     : `${baseUrl}/`;
 
   const bySource = new Map<string, { trials: number; paid: number }>();
@@ -117,7 +135,7 @@ export function TrafficSourcesClient({
       <section className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-slate-900">Link builder</h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Generate a ready-to-copy URL. Use for LinkedIn posts, emails, etc.
+          Enter a short name (e.g. <code className="rounded bg-slate-100 px-1">linkedin-dec</code>). Links always use jnsystem.app — never paste a full URL.
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="flex-1 min-w-[180px]">
