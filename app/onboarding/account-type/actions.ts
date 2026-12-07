@@ -6,6 +6,7 @@ import { possessiveWorkspaceName } from "@/lib/names";
 import { ensureDefaultPipelineStages } from "@/lib/pipeline/seed-default-stages";
 import { startProTrial } from "@/lib/billing/trial";
 import { applyNicheKit } from "@/lib/niches/apply-kit";
+import { applyAttributionIfMissing } from "@/lib/attribution";
 
 export async function setAccountType(
   type: "individual" | "business",
@@ -94,6 +95,7 @@ export async function setAccountType(
     await ensureDefaultPipelineStages(orgId as string);
   }
   await startProTrial(orgId as string);
+  await applyAttributionIfMissing(orgId as string);
 
   return { ok: true, next: "/dashboard" };
 }

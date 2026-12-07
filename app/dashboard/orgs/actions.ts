@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureDefaultPipelineStages } from "@/lib/pipeline/seed-default-stages";
 import { startProTrial } from "@/lib/billing/trial";
 import { MAX_WORKSPACES_PER_USER } from "@/lib/org/workspace-limits";
+import { applyAttributionIfMissing } from "@/lib/attribution";
 
 function setActiveOrgCookie(organizationId: string) {
   return cookies().then((jar) => {
@@ -156,6 +157,7 @@ export async function createWorkspace(name: string): Promise<
 
   await ensureDefaultPipelineStages(organizationId);
   await startProTrial(organizationId);
+  await applyAttributionIfMissing(organizationId);
 
   const { error: profileError } = await admin
     .from("profiles")

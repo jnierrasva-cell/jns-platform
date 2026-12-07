@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ensureDefaultPipelineStages } from "@/lib/pipeline/seed-default-stages";
 import { startProTrial } from "@/lib/billing/trial";
 import { applyNicheKit } from "@/lib/niches/apply-kit";
+import { applyAttributionIfMissing } from "@/lib/attribution";
 import {
   isBusinessSizeKey,
   resolveKitFromOnboardingInput,
@@ -118,6 +119,7 @@ export async function createOrganization(
   }
 
   await startProTrial(orgId as string);
+  await applyAttributionIfMissing(orgId as string);
 
   return { ok: true, next: "/dashboard/workspace?welcome=1" };
 }

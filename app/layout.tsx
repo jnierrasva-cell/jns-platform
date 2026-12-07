@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, DM_Sans } from "next/font/google";
 import { PRODUCTION_SITE_URL } from "@/lib/seo";
+import { AttributionCapture } from "@/components/attribution-capture";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -39,6 +40,7 @@ export default function RootLayout({
         className="flex min-h-full flex-col bg-[#F4F6FB] font-sans text-slate-900"
         suppressHydrationWarning
       >
+        <AttributionCapture />
         {children}
       </body>
     </html>
