@@ -30,6 +30,9 @@ import {
   addPayable,
   setFinancialMemberAccess,
   carryForwardRecurring,
+  createReceivable,
+  collectReceivable,
+  voidReceivable,
 } from "@/app/dashboard/financials/actions";
 
 type Entry = {
@@ -48,19 +51,40 @@ type Entry = {
   notes?: string | null;
 };
 
+type IncomeCategory = "membership" | "session" | "retainer" | "retail" | "other";
+
 type IncomeRow = {
   id: string;
   periodMonth: string;
   sourceLabel: string;
   amount: number;
+  amountCollected?: number;
   notes: string | null;
   loggedBy: string | null;
   createdAt: string;
   status: "paid" | "pending";
   paymentMethod?: string | null;
+  category?: IncomeCategory | string;
+  reference?: string | null;
+  dueDate?: string | null;
   contactId?: string | null;
   bookingId?: string | null;
   receivedAt?: string | null;
+};
+
+type Receivable = {
+  id: string;
+  invoiceNumber: string;
+  description: string;
+  category: string;
+  amount: number;
+  amountCollected: number;
+  status: "open" | "partial" | "paid" | "draft";
+  issuedDate: string | null;
+  dueDate: string | null;
+  periodMonth: string;
+  paymentMethod: string | null;
+  notes: string | null;
 };
 
 type TrendRow = {
@@ -206,6 +230,7 @@ export function FinancialsClient({
   income: initialIncome,
   trend,
   team,
+  receivables: initialReceivables = [],
 }: {
   organizationId: string;
   period: string;
@@ -216,6 +241,7 @@ export function FinancialsClient({
   income: IncomeRow[];
   trend: TrendRow[];
   team: TeamMember[];
+  receivables?: Receivable[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -224,12 +250,15 @@ export function FinancialsClient({
   const [filter, setFilter] = useState<Filter>("all");
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [trendMode, setTrendMode] = useState<"month" | "6" | "12">("6");
+  const [trendMode, setTrendMode] = useState<"month" | "6" | "12" | "q" | "ytd">("6");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
 
   const [showAddPayable, setShowAddPayable] = useState(false);
   const [showLogIncome, setShowLogIncome] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(false);
+  const [incomeFilter, setIncomeFilter] = useState<"all" | IncomeCategory>("all");
+  const [reservePct, setReservePct] = useState(0);
   const [showAccess, setShowAccess] = useState(false);
   const [editEntry, setEditEntry] = useState<Entry | null>(null);
   const [editIncome, setEditIncome] = useState<IncomeRow | null>(null);
@@ -250,19 +279,36 @@ export function FinancialsClient({
   const [incNotes, setIncNotes] = useState("");
   const [incStatus, setIncStatus] = useState<"paid" | "pending">("paid");
   const [incMethod, setIncMethod] = useState("");
+  const [incCategory, setIncCategory] = useState<IncomeCategory>("other");
+  const [incReference, setIncReference] = useState("");
+  const [invDesc, setInvDesc] = useState("");
+  const [invAmount, setInvAmount] = useState("");
+  const [invCategory, setInvCategory] = useState<IncomeCategory>("other");
+  const [invDue, setInvDue] = useState("");
+  const [receivables, setReceivables] = useState(initialReceivables);
 
   useEffect(() => {
     setEntries(initialEntries);
     setIncome(initialIncome);
-  }, [initialEntries, initialIncome]);
+    setReceivables(initialReceivables);
+  }, [initialEntries, initialIncome, initialReceivables]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("jns_financials_reserve_pct");
+      if (raw) setReservePct(Math.min(50, Math.max(0, Number(raw) || 0)));
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const kpis = useMemo(() => {
     const collectedIncome = income
       .filter((r) => r.status === "paid")
-      .reduce((s, r) => s + r.amount, 0);
+      .reduce((s, r) => s + (r.amountCollected ?? r.amount), 0);
     const pendingIncome = income
       .filter((r) => r.status === "pending")
-      .reduce((s, r) => s + r.amount, 0);
+      .reduce((s, r) => s + r.amount - (r.amountCollected ?? 0), 0);
     const paidSpend = entries
       .filter((e) => e.status === "paid")
       .reduce((s, e) => s + (e.actualAmount ?? e.expectedAmount), 0);
@@ -272,18 +318,28 @@ export function FinancialsClient({
     const overduePayables = entries
       .filter((e) => payableDisplayStatus(e) === "overdue")
       .reduce((s, e) => s + e.expectedAmount, 0);
+    const openReceivables = receivables
+      .filter((r) => r.status === "open" || r.status === "partial" || r.status === "draft")
+      .reduce((s, r) => s + Math.max(0, r.amount - r.amountCollected), 0);
     const committed = paidSpend + pendingPayables;
     const net = collectedIncome - committed;
+    const margin = collectedIncome > 0 ? ((collectedIncome - paidSpend) / collectedIncome) * 100 : null;
+    const reserve = collectedIncome * (reservePct / 100);
+    const spendable = net - reserve;
     return {
       collectedIncome,
       pendingIncome,
       paidSpend,
       pendingPayables,
       overduePayables,
+      openReceivables,
       committed,
       net,
+      margin,
+      reserve,
+      spendable,
     };
-  }, [entries, income]);
+  }, [entries, income, receivables, reservePct]);
 
   const filtered = useMemo(() => {
     return entries.filter((e) => {
@@ -300,8 +356,24 @@ export function FinancialsClient({
   const trendSlice = useMemo(() => {
     if (trendMode === "month") return trend.slice(-1);
     if (trendMode === "6") return trend.slice(-6);
+    if (trendMode === "q") {
+      const month = Number(period.split("-")[1]);
+      const qStart = month - ((month - 1) % 3);
+      const year = period.slice(0, 4);
+      const keys = [1, 2, 3].map((i) => `${year}-${String(qStart + i - 1).padStart(2, "0")}`);
+      return trend.filter((t) => keys.includes(t.month));
+    }
+    if (trendMode === "ytd") {
+      const year = period.slice(0, 4);
+      return trend.filter((t) => t.month.startsWith(year) && t.month <= period);
+    }
     return trend;
-  }, [trend, trendMode]);
+  }, [trend, trendMode, period]);
+
+  const incomeFiltered = useMemo(() => {
+    if (incomeFilter === "all") return income;
+    return income.filter((r) => (r.category || "other") === incomeFilter);
+  }, [income, incomeFilter]);
 
   const goMonth = useCallback(
     (delta: number) => {
@@ -418,11 +490,15 @@ export function FinancialsClient({
           notes: incNotes.trim() || undefined,
           status: incStatus,
           paymentMethod: incMethod.trim() || undefined,
+          category: incCategory,
+          reference: incReference.trim() || null,
         });
         setIncLabel("");
         setIncAmount("");
         setIncNotes("");
         setIncMethod("");
+        setIncReference("");
+        setIncCategory("other");
         setIncStatus("paid");
         setShowLogIncome(false);
         router.refresh();
@@ -555,6 +631,23 @@ export function FinancialsClient({
         ].join(","),
       );
     }
+    for (const r of receivables) {
+      const open = Math.max(0, r.amount - r.amountCollected);
+      lines.push(
+        [
+          r.issuedDate || period + "-01",
+          r.dueDate ?? "",
+          "receivable",
+          r.category,
+          esc(r.description),
+          esc(r.invoiceNumber),
+          r.status,
+          r.amount,
+          esc(r.paymentMethod ?? ""),
+          esc(r.notes ?? "") + (open ? ` open=${open}` : ""),
+        ].join(","),
+      );
+    }
     for (const r of income) {
       lines.push(
         [
@@ -608,7 +701,7 @@ export function FinancialsClient({
         <div>
           <h1 className="text-xl font-semibold text-slate-900">Financials</h1>
           <p className="mt-0.5 text-sm text-slate-500">
-            Monthly cashflow for this workspace — income, payables, and break-even.
+            Income, invoices, and payables for this workspace — with margin and period trends.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -741,8 +834,42 @@ export function FinancialsClient({
           >
             {money(kpis.net)}
           </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {kpis.margin == null
+              ? "Margin —"
+              : `Margin ${kpis.margin >= 0 ? "" : "−"}${Math.abs(kpis.margin).toFixed(0)}%`}
+            {reservePct > 0 ? ` · Reserve ${money(kpis.reserve)}` : ""}
+          </p>
+          {canEdit && (
+            <label className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
+              Set-aside
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={reservePct}
+                onChange={(e) => {
+                  const n = Math.min(50, Math.max(0, Number(e.target.value) || 0));
+                  setReservePct(n);
+                  try {
+                    window.localStorage.setItem("jns_financials_reserve_pct", String(n));
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="w-14 rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-700"
+              />
+              %
+            </label>
+          )}
         </div>
       </div>
+
+      {kpis.openReceivables > 0 && (
+        <p className="text-xs text-slate-500">
+          Open receivables this month: <span className="font-medium text-slate-700">{money(kpis.openReceivables)}</span>
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -764,7 +891,7 @@ export function FinancialsClient({
               Spend vs gain (trend)
             </h2>
             <div className="flex rounded-lg border border-slate-200 text-xs">
-              {(["month", "6", "12"] as const).map((m) => (
+              {(["month", "6", "12", "q", "ytd"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -773,9 +900,9 @@ export function FinancialsClient({
                     trendMode === m
                       ? "bg-slate-900 text-white"
                       : "text-slate-600 hover:bg-slate-50"
-                  } ${m === "month" ? "rounded-l-lg" : ""} ${m === "12" ? "rounded-r-lg" : ""}`}
+                  } ${m === "month" ? "rounded-l-lg" : ""} ${m === "ytd" ? "rounded-r-lg" : ""}`}
                 >
-                  {m === "month" ? "Month" : m === "6" ? "6 mo" : "12 mo"}
+                  {m === "month" ? "Month" : m === "6" ? "6 mo" : m === "12" ? "12 mo" : m === "q" ? "Quarter" : "YTD"}
                 </button>
               ))}
             </div>
@@ -834,8 +961,33 @@ export function FinancialsClient({
               <Plus size={14} /> Log income
             </button>
           )}
+          {canEdit && (
+            <button
+              type="button"
+              onClick={() => setShowInvoice(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus size={14} /> Invoice
+            </button>
+          )}
         </div>
-        {income.length === 0 ? (
+        <div className="flex flex-wrap gap-1 border-b border-slate-100 px-4 py-2">
+          {(["all", "membership", "session", "retainer", "retail", "other"] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setIncomeFilter(c)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                incomeFilter === c
+                  ? "bg-sky-50 text-sky-700"
+                  : "text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              {c === "all" ? "All" : c === "session" ? "Sessions" : c[0].toUpperCase() + c.slice(1)}
+            </button>
+          ))}
+        </div>
+        {incomeFiltered.length === 0 ? (
           <div className="px-4 py-8 text-center text-sm text-slate-500">
             No income logged for this month.
             {canEdit && (
@@ -850,7 +1002,7 @@ export function FinancialsClient({
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {income.map((r) => (
+            {incomeFiltered.map((r) => (
               <li
                 key={r.id}
                 className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap"
@@ -861,7 +1013,9 @@ export function FinancialsClient({
                   </p>
                   <p className="text-xs text-slate-400">
                     {r.receivedAt || r.createdAt.slice(0, 10)}
+                    {r.category ? ` · ${r.category}` : ""}
                     {r.paymentMethod ? ` · ${r.paymentMethod}` : ""}
+                    {r.reference ? ` · ${r.reference}` : ""}
                     {r.notes ? ` · ${r.notes}` : ""}
                   </p>
                 </div>
@@ -900,6 +1054,110 @@ export function FinancialsClient({
       </div>
 
       {/* Payables */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Receivables — {labelPeriod(period)}
+          </h2>
+          <span className="text-xs text-slate-500">
+            Open {money(kpis.openReceivables)}
+          </span>
+        </div>
+        {receivables.filter((r) => r.status !== "void").length === 0 ? (
+          <div className="px-4 py-8 text-center text-sm text-slate-500">
+            No open invoices this month.
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setShowInvoice(true)}
+                className="ml-1 font-medium text-sky-600 hover:text-sky-700"
+              >
+                Create an invoice
+              </button>
+            )}
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {receivables
+              .filter((r) => r.status !== "void")
+              .map((r) => {
+                const open = Math.max(0, r.amount - r.amountCollected);
+                const overdue =
+                  r.dueDate &&
+                  r.dueDate < new Date().toISOString().slice(0, 10) &&
+                  open > 0;
+                return (
+                  <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-900">
+                        {r.description}
+                      </p>
+                      <p className="text-xs text-slate-400">
+                        {r.invoiceNumber}
+                        {r.dueDate ? ` · due ${r.dueDate}` : ""}
+                        {r.category ? ` · ${r.category}` : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        r.status === "paid"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : overdue
+                            ? "bg-red-50 text-red-700"
+                            : "bg-sky-50 text-sky-700"
+                      }`}
+                    >
+                      {overdue ? "overdue" : r.status}
+                    </span>
+                    <span className="text-sm font-medium tabular-nums text-slate-900">
+                      {moneyExact(open)}
+                    </span>
+                    {canEdit && open > 0 && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => {
+                          startTransition(async () => {
+                            try {
+                              await collectReceivable({ id: r.id });
+                              router.refresh();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : "Collect failed");
+                            }
+                          });
+                        }}
+                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        Collect
+                      </button>
+                    )}
+                    {canEdit && r.status !== "paid" && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => {
+                          startTransition(async () => {
+                            try {
+                              await voidReceivable(r.id);
+                              router.refresh();
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : "Void failed");
+                            }
+                          });
+                        }}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                        aria-label="Void invoice"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+      </div>
+
       <div className="rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-slate-900">
@@ -1294,6 +1552,74 @@ export function FinancialsClient({
         </div>
       )}
 
+      {showInvoice && canEdit && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">New invoice</h3>
+              <button type="button" onClick={() => setShowInvoice(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-50">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-xs font-medium text-slate-500">Description</label>
+                <input value={invDesc} onChange={(e) => setInvDesc(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-slate-500">Amount</label>
+                  <input type="number" step="0.01" value={invAmount} onChange={(e) => setInvAmount(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-slate-500">Due date</label>
+                  <input type="date" value={invDue} onChange={(e) => setInvDue(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-500">Category</label>
+                <select value={invCategory} onChange={(e) => setInvCategory(e.target.value as IncomeCategory)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm">
+                  <option value="membership">Memberships</option>
+                  <option value="session">Sessions / services</option>
+                  <option value="retainer">Retainers</option>
+                  <option value="retail">Retail</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  const amount = parseFloat(invAmount);
+                  if (!invDesc.trim() || Number.isNaN(amount)) return;
+                  startTransition(async () => {
+                    try {
+                      await createReceivable({
+                        periodMonth: period,
+                        description: invDesc.trim(),
+                        amount,
+                        category: invCategory,
+                        dueDate: invDue || null,
+                      });
+                      setInvDesc("");
+                      setInvAmount("");
+                      setInvDue("");
+                      setShowInvoice(false);
+                      router.refresh();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not create invoice");
+                    }
+                  });
+                }}
+                className="w-full rounded-xl bg-sky-600 py-2.5 text-sm font-medium text-white hover:bg-sky-700 disabled:opacity-60"
+              >
+                {pending ? "Saving…" : "Create invoice"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Log income modal */}
       {showLogIncome && canEdit && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center">
@@ -1348,6 +1674,29 @@ export function FinancialsClient({
                     <option value="pending">Pending</option>
                   </select>
                 </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-500">Category</label>
+                <select
+                  value={incCategory}
+                  onChange={(e) => setIncCategory(e.target.value as IncomeCategory)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                >
+                  <option value="membership">Memberships</option>
+                  <option value="session">Sessions / services</option>
+                  <option value="retainer">Retainers</option>
+                  <option value="retail">Retail</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-500">Reference (optional)</label>
+                <input
+                  value={incReference}
+                  onChange={(e) => setIncReference(e.target.value)}
+                  placeholder="Invoice #, check #, processor id"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-500">

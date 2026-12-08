@@ -53,8 +53,8 @@ export default async function FinancialsPage({
 
   const trendStart = shiftPeriod(period, -11);
 
-  const [entriesRes, incomeRes, trendEntriesRes, trendIncomeRes, membersRes, grantsRes] =
-    await Promise.all([
+  const [entriesRes, incomeRes, trendEntriesRes, trendIncomeRes, membersRes, grantsRes, receivablesRes] =
+    await Promise.all(
       admin
         .from("financial_monthly_entries")
         .select(
@@ -67,7 +67,7 @@ export default async function FinancialsPage({
       admin
         .from("financial_income_logs")
         .select(
-          "id, period_month, source_label, amount, notes, logged_by, created_at, status, payment_method",
+          "id, period_month, source_label, amount, amount_collected, notes, logged_by, created_at, status, payment_method, category, reference, due_date",
         )
         .eq("organization_id", orgId)
         .eq("period_month", period)
@@ -96,6 +96,15 @@ export default async function FinancialsPage({
             .select("user_id, role")
             .eq("organization_id", orgId)
         : Promise.resolve({ data: [] as { user_id: string; role: string }[] }),
+      admin
+        .from("financial_receivables")
+        .select(
+          "id, invoice_number, description, category, amount, amount_collected, status, issued_date, due_date, period_month, payment_method, notes",
+        )
+        .eq("organization_id", orgId)
+        .eq("period_month", period)
+        .neq("status", "void")
+        .order("due_date", { ascending: true }),
     ]);
 
   const entries = (entriesRes.data ?? []).map((e) => ({
@@ -126,16 +135,27 @@ export default async function FinancialsPage({
     const methodMatch = notes?.match(/\[method:([^\]]+)\]/i);
     const paymentMethod =
       colMethod || (methodMatch ? methodMatch[1].trim() : null);
+    const amount = Number(r.amount ?? 0);
+    const collectedRaw = (r as { amount_collected?: number | null }).amount_collected;
     return {
       id: r.id as string,
       periodMonth: r.period_month as string,
       sourceLabel: r.source_label as string,
-      amount: Number(r.amount ?? 0),
+      amount,
+      amountCollected:
+        collectedRaw != null
+          ? Number(collectedRaw)
+          : status === "paid"
+            ? amount
+            : 0,
       notes,
       loggedBy: (r.logged_by as string | null) ?? null,
       createdAt: r.created_at as string,
       status,
       paymentMethod,
+      category: ((r as { category?: string }).category as string) || "other",
+      reference: ((r as { reference?: string | null }).reference as string | null) ?? null,
+      dueDate: ((r as { due_date?: string | null }).due_date as string | null) ?? null,
     };
   });
 
@@ -245,6 +265,24 @@ export default async function FinancialsPage({
     });
   }
 
+  const receivables = ((receivablesRes as { data?: unknown[] }).data ?? []).map((raw) => {
+    const r = raw as Record<string, unknown>;
+    return {
+      id: r.id as string,
+      invoiceNumber: r.invoice_number as string,
+      description: r.description as string,
+      category: (r.category as string) || "other",
+      amount: Number(r.amount ?? 0),
+      amountCollected: Number(r.amount_collected ?? 0),
+      status: r.status as "open" | "partial" | "paid" | "draft",
+      issuedDate: (r.issued_date as string) ?? null,
+      dueDate: (r.due_date as string) ?? null,
+      periodMonth: r.period_month as string,
+      paymentMethod: (r.payment_method as string | null) ?? null,
+      notes: (r.notes as string | null) ?? null,
+    };
+  });
+
   return (
     <FinancialsClient
       organizationId={orgId}
@@ -256,6 +294,7 @@ export default async function FinancialsPage({
       income={income}
       trend={trend}
       team={team}
+      receivables={receivables}
     />
   );
 }

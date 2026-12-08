@@ -18,6 +18,13 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    implementedDate: "2026-12-08",
+    title: "Financials: invoices, margin, and categories",
+    type: "Improved",
+    summary:
+      "Financials now tracks open invoices alongside income and payables, shows margin and an optional set-aside, and lets you filter income by category. Trend can show quarter and year-to-date, and the CSV includes receivables.",
+  },
+  {
     implementedDate: "2026-08-15",
     title: "JNS is live",
     type: "New",

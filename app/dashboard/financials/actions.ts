@@ -256,6 +256,15 @@ export async function deletePayableEntry(entryId: string) {
   return { ok: true };
 }
 
+type IncomeCategory = "membership" | "session" | "retainer" | "retail" | "other";
+
+function normalizeIncomeCategory(cat: string | undefined): IncomeCategory {
+  if (cat === "membership" || cat === "session" || cat === "retainer" || cat === "retail" || cat === "other") {
+    return cat;
+  }
+  return "other";
+}
+
 export async function logIncome(input: {
   periodMonth: string;
   sourceLabel: string;
@@ -263,6 +272,9 @@ export async function logIncome(input: {
   notes?: string;
   status?: "paid" | "pending";
   paymentMethod?: string;
+  category?: IncomeCategory;
+  reference?: string | null;
+  dueDate?: string | null;
 }) {
   if (!periodMonthValid(input.periodMonth)) throw new Error("Invalid period");
   if (!input.sourceLabel.trim()) throw new Error("Source label required");
@@ -272,15 +284,21 @@ export async function logIncome(input: {
   const status = input.status === "pending" ? "pending" : "paid";
   const paymentMethod = input.paymentMethod?.trim() || null;
   const notes = input.notes?.trim() || null;
+  const category = normalizeIncomeCategory(input.category);
+  const amountCollected = status === "paid" ? input.amount : 0;
 
   const { error } = await admin.from("financial_income_logs").insert({
     organization_id: organizationId,
     period_month: input.periodMonth,
     source_label: input.sourceLabel.trim(),
     amount: input.amount,
+    amount_collected: amountCollected,
     notes,
     status,
     payment_method: paymentMethod,
+    category,
+    reference: input.reference?.trim() || null,
+    due_date: input.dueDate || null,
     logged_by: user.id,
   });
 
@@ -296,6 +314,10 @@ export async function updateIncomeLog(input: {
   notes?: string | null;
   status?: "paid" | "pending";
   paymentMethod?: string | null;
+  category?: IncomeCategory;
+  reference?: string | null;
+  dueDate?: string | null;
+  amountCollected?: number | null;
 }) {
   const { organizationId, admin } = await requireFinancialContext(true);
 
@@ -310,15 +332,25 @@ export async function updateIncomeLog(input: {
     input.notes === undefined || input.notes === null
       ? null
       : input.notes.trim() || null;
+  const collected =
+    input.amountCollected != null
+      ? Math.min(Math.max(0, input.amountCollected), input.amount)
+      : status === "paid"
+        ? input.amount
+        : 0;
 
   const { error } = await admin
     .from("financial_income_logs")
     .update({
       source_label: input.sourceLabel.trim(),
       amount: input.amount,
+      amount_collected: collected,
       notes,
-      status,
+      status: collected > 0 && collected < input.amount ? "pending" : status,
       payment_method: paymentMethod,
+      category: normalizeIncomeCategory(input.category),
+      reference: input.reference?.trim() || null,
+      due_date: input.dueDate || null,
     })
     .eq("id", input.id)
     .eq("organization_id", organizationId);
@@ -457,6 +489,131 @@ export async function deactivateRecurringItem(id: string) {
     .eq("id", id)
     .eq("organization_id", organizationId);
 
+  if (error) throw new Error(error.message);
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+
+export async function createReceivable(input: {
+  periodMonth: string;
+  description: string;
+  amount: number;
+  category?: IncomeCategory;
+  dueDate?: string | null;
+  invoiceNumber?: string | null;
+  notes?: string | null;
+}) {
+  if (!periodMonthValid(input.periodMonth)) throw new Error("Invalid period");
+  if (!input.description.trim()) throw new Error("Description required");
+  if (!(input.amount > 0)) throw new Error("Amount required");
+
+  const { user, organizationId, admin } = await requireFinancialContext(true);
+  const invoiceNumber =
+    input.invoiceNumber?.trim() ||
+    `INV-${input.periodMonth.replace("-", "")}-${Date.now().toString().slice(-5)}`;
+
+  const { error } = await admin.from("financial_receivables").insert({
+    organization_id: organizationId,
+    invoice_number: invoiceNumber,
+    description: input.description.trim(),
+    category: normalizeIncomeCategory(input.category),
+    amount: input.amount,
+    amount_collected: 0,
+    status: "open",
+    issued_date: new Date().toISOString().slice(0, 10),
+    due_date: input.dueDate || `${input.periodMonth}-28`,
+    period_month: input.periodMonth,
+    notes: input.notes?.trim() || null,
+    created_by: user.id,
+  });
+
+  if (error) throw new Error(error.message);
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+export async function collectReceivable(input: {
+  id: string;
+  amount?: number;
+  paymentMethod?: string | null;
+}) {
+  const { user, organizationId, admin } = await requireFinancialContext(true);
+
+  const { data: row } = await admin
+    .from("financial_receivables")
+    .select("id, description, amount, amount_collected, category, period_month, income_log_id, status")
+    .eq("id", input.id)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (!row) throw new Error("Receivable not found");
+  if (row.status === "void" || row.status === "paid") throw new Error("Cannot collect this receivable");
+
+  const total = Number(row.amount);
+  const already = Number(row.amount_collected ?? 0);
+  const open = Math.max(0, total - already);
+  const pay = input.amount != null ? Math.min(Math.max(0, input.amount), open) : open;
+  const nextCollected = already + pay;
+  const nextStatus = nextCollected >= total ? "paid" : "partial";
+
+  let incomeLogId = (row.income_log_id as string | null) ?? null;
+  if (pay > 0) {
+    if (incomeLogId) {
+      await admin
+        .from("financial_income_logs")
+        .update({
+          amount: nextCollected,
+          amount_collected: nextCollected,
+          status: "paid",
+          payment_method: input.paymentMethod?.trim() || null,
+        })
+        .eq("id", incomeLogId)
+        .eq("organization_id", organizationId);
+    } else {
+      const { data: created, error: incErr } = await admin
+        .from("financial_income_logs")
+        .insert({
+          organization_id: organizationId,
+          period_month: row.period_month,
+          source_label: row.description,
+          amount: nextCollected,
+          amount_collected: nextCollected,
+          status: "paid",
+          category: row.category,
+          payment_method: input.paymentMethod?.trim() || null,
+          logged_by: user.id,
+        })
+        .select("id")
+        .single();
+      if (incErr) throw new Error(incErr.message);
+      incomeLogId = created.id as string;
+    }
+  }
+
+  const { error } = await admin
+    .from("financial_receivables")
+    .update({
+      amount_collected: nextCollected,
+      status: nextStatus,
+      payment_method: input.paymentMethod?.trim() || null,
+      income_log_id: incomeLogId,
+    })
+    .eq("id", input.id)
+    .eq("organization_id", organizationId);
+
+  if (error) throw new Error(error.message);
+  revalidatePath(PATH);
+  return { ok: true };
+}
+
+export async function voidReceivable(id: string) {
+  const { organizationId, admin } = await requireFinancialContext(true);
+  const { error } = await admin
+    .from("financial_receivables")
+    .update({ status: "void" })
+    .eq("id", id)
+    .eq("organization_id", organizationId);
   if (error) throw new Error(error.message);
   revalidatePath(PATH);
   return { ok: true };
