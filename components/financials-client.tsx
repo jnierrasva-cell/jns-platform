@@ -1063,7 +1063,7 @@ export function FinancialsClient({
             Open {money(kpis.openReceivables)}
           </span>
         </div>
-        {receivables.filter((r) => r.status !== "void").length === 0 ? (
+        {receivables.length === 0 ? (
           <div className="px-4 py-8 text-center text-sm text-slate-500">
             No open invoices this month.
             {canEdit && (
@@ -1078,9 +1078,7 @@ export function FinancialsClient({
           </div>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {receivables
-              .filter((r) => r.status !== "void")
-              .map((r) => {
+            {receivables.map((r) => {
                 const open = Math.max(0, r.amount - r.amountCollected);
                 const overdue =
                   r.dueDate &&

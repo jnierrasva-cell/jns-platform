@@ -54,7 +54,7 @@ export default async function FinancialsPage({
   const trendStart = shiftPeriod(period, -11);
 
   const [entriesRes, incomeRes, trendEntriesRes, trendIncomeRes, membersRes, grantsRes, receivablesRes] =
-    await Promise.all(
+    await Promise.all([
       admin
         .from("financial_monthly_entries")
         .select(
