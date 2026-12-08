@@ -267,7 +267,7 @@ export function BookingsClient({
             href="/dashboard/integrations"
             className="mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-sky-700 underline underline-offset-2 hover:text-sky-800"
           >
-            Open Connections →
+            Open Integrations →
           </Link>
         </div>
       ) : null}

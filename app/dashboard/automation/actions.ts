@@ -107,7 +107,7 @@ export async function setAutomationEnabled(
           : "Failed to update Gmail watch";
       throw new Error(
         isEnabled
-          ? `Auto-reply was turned on, but Gmail push watch failed: ${detail}. Check Connections → Google, then toggle off/on again.`
+          ? `Auto-reply was turned on, but Gmail push watch failed: ${detail}. Check Integrations → Google, then toggle off/on again.`
           : `Auto-reply was turned off, but stopping Gmail watch failed: ${detail}`,
       );
     }

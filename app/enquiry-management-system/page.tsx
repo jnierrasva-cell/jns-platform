@@ -175,7 +175,7 @@ export default function EnquiryManagementSystemPage() {
               <p className="mt-4 text-[15px] leading-7 text-zinc-600">
                 Nothing below is a marketing invention—these are the same areas
                 you use after you sign in: Clients, Journey, Forms, Bookings,
-                Needs review, Email rules, Templates, and Connections.
+                Needs review, Email rules, Templates, and Integrations.
               </p>
             </div>
             <div className="mt-10 grid gap-5 md:grid-cols-2">
@@ -193,7 +193,7 @@ export default function EnquiryManagementSystemPage() {
                 {
                   icon: Mail,
                   title: "Email rules and optional auto-reply",
-                  body: "Connect Gmail in Connections. Configure rules and optional auto-replies so routine enquiry handling is consistent—not one-off inbox chaos.",
+                  body: "Connect Gmail in Integrations. Configure rules and optional auto-replies so routine enquiry handling is consistent—not one-off inbox chaos.",
                 },
                 {
                   icon: Waypoints,

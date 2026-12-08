@@ -173,7 +173,7 @@ export default function ClientManagementSoftwarePage() {
               </h2>
               <p className="mt-4 text-[15px] leading-7 text-zinc-600">
                 These map to the same areas in your dashboard after login:
-                Clients, Journey, Forms, Bookings, Email rules, and Connections.
+                Clients, Journey, Forms, Bookings, Email rules, and Integrations.
               </p>
             </div>
             <div className="mt-10 grid gap-5 md:grid-cols-2">

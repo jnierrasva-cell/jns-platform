@@ -58,7 +58,7 @@ function zohoErrorMessage(code: string | undefined): string | null {
   }
 }
 
-export default async function ConnectionsPage({
+export default async function IntegrationsPage({
   searchParams,
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -175,10 +175,10 @@ export default async function ConnectionsPage({
   return (
     <div>
       <span className="font-mono text-xs uppercase tracking-[0.15em] text-slate-500">
-        Connections
+        Integrations
       </span>
       <h1 className="mt-1 text-2xl font-semibold text-slate-900">
-        Connected accounts
+        Integrations
       </h1>
       <p className="mt-1 text-sm text-slate-500">
         Connect the tools your automations run on. Each business uses their own

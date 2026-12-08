@@ -245,7 +245,7 @@ export default async function OverviewPage() {
         ? "Reconnect"
         : googleConnected
           ? "Manage"
-          : "Open Connections",
+          : "Open Integrations",
       done: googleHealthy,
       critical: false,
     },
@@ -380,7 +380,7 @@ export default async function OverviewPage() {
     },
     {
       href: "/dashboard/integrations",
-      label: "Connections",
+      label: "Integrations",
       value: integrationsCount,
       detail: integrationDetail,
       icon: Plug,
@@ -417,7 +417,7 @@ export default async function OverviewPage() {
           title: "Reconnect Google",
           description:
             "Google access expired. Reconnect so auto-reply and calendar sync can run again.",
-          action: "Open Connections",
+          action: "Open Integrations",
           urgent: true,
         }
       : integrationsCount === 0
@@ -426,7 +426,7 @@ export default async function OverviewPage() {
           title: "Connect Google or SMS",
           description:
             "Automations and calendar features need at least one connection.",
-          action: "Open Connections",
+          action: "Open Integrations",
           urgent: true,
         }
       : unmatchedCount > 0
@@ -610,7 +610,7 @@ export default async function OverviewPage() {
 
       {isManager && !googleNeedsReauth && watchExpired && (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-600">
-          Gmail push watch looks stale while auto-reply is on. Open Connections
+          Gmail push watch looks stale while auto-reply is on. Open Integrations
           → Google and use reconnect if new mail is not showing up in activity.
         </div>
       )}

@@ -124,7 +124,7 @@ const SYSTEMS_NAV: NavItem[] = [
     icon: Zap,
     badge: "Pro",
   },
-  { label: "Connections", href: "/dashboard/integrations", icon: Plug },
+  { label: "Integrations", href: "/dashboard/integrations", icon: Plug },
   { label: "Team", href: "/dashboard/team", icon: Users },
   { label: "Workspace", href: "/dashboard/workspace", icon: ImageIcon },
 ];

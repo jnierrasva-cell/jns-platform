@@ -173,7 +173,7 @@ export default function CrmSoftwarePage() {
               </h2>
               <p className="mt-4 text-[15px] leading-7 text-zinc-600">
                 These map directly to the dashboard: Clients, Journey, Forms,
-                Bookings, Needs review, Email rules, and Connections. No invented
+                Bookings, Needs review, Email rules, and Integrations. No invented
                 product surface for SEO.
               </p>
             </div>

@@ -178,7 +178,7 @@ export default function BusinessWorkflowAutomationPage() {
               <p className="mt-4 text-[15px] leading-7 text-zinc-600">
                 These map to the same dashboard areas after login: Clients,
                 Journey, Forms, Bookings, Email rules, Needs review, and
-                Connections. Teams decide which tools to use and what still
+                Integrations. Teams decide which tools to use and what still
                 needs a person.
               </p>
             </div>
@@ -294,7 +294,7 @@ export default function BusinessWorkflowAutomationPage() {
                 <li>Twilio for enabled booking SMS reminders and messaging.</li>
               </ul>
               <p className="mt-4 text-sm leading-6 text-zinc-500">
-                Connections and some automation features require setup and may
+                Integrations and some automation features require setup and may
                 depend on the workspace plan.
               </p>
             </div>

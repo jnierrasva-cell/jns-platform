@@ -73,7 +73,7 @@ export async function getValidZohoAccessToken(
 
   if (conn.needs_reauth) {
     throw new Error(
-      "Zoho needs to be reconnected for this workspace. Open Connections and connect Zoho again.",
+      "Zoho needs to be reconnected for this workspace. Open Integrations and connect Zoho again.",
     );
   }
 

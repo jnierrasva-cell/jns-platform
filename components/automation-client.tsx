@@ -390,7 +390,7 @@ export function AutomationClient({
               href="/dashboard/integrations"
               className="font-semibold underline underline-offset-2"
             >
-              Open Connections
+              Open Integrations
             </Link>
           </p>
         </div>
@@ -411,7 +411,7 @@ export function AutomationClient({
               href="/dashboard/integrations"
               className="font-medium text-slate-900 underline underline-offset-2"
             >
-              Connections
+              Integrations
             </Link>
             .
           </p>
@@ -596,7 +596,7 @@ export function AutomationClient({
           <div className="flex flex-wrap gap-3 text-xs">
             <Link href="/dashboard/email-rules" className="font-medium text-sky-700 underline-offset-2 hover:underline">Rules</Link>
             <Link href="/dashboard/unmatched" className="font-medium text-sky-700 underline-offset-2 hover:underline">Needs review</Link>
-            <Link href="/dashboard/integrations" className="font-medium text-sky-700 underline-offset-2 hover:underline">Connections</Link>
+            <Link href="/dashboard/integrations" className="font-medium text-sky-700 underline-offset-2 hover:underline">Integrations</Link>
           </div>
         </div>
 
@@ -610,7 +610,7 @@ export function AutomationClient({
             role="status"
           >
             {healthSummary}
-            {failed > 0 ? " · Check Connections if sends keep failing." : ""}
+            {failed > 0 ? " · Check Integrations if sends keep failing." : ""}
           </p>
         )}
 

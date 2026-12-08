@@ -84,14 +84,14 @@ export async function preflightGraph(input: {
       issues.push({
         code: "google_missing",
         message:
-          "Connect Google in Connections before activating recipes that send Gmail or calendar actions.",
+          "Connect Google in Integrations before activating recipes that send Gmail or calendar actions.",
         severity: "error",
       });
     } else if (google.needs_reauth) {
       issues.push({
         code: "google_reauth",
         message:
-          "Google needs reconnection (token expired). Reconnect in Connections.",
+          "Google needs reconnection (token expired). Reconnect in Integrations.",
         severity: "error",
       });
     }
@@ -107,7 +107,7 @@ export async function preflightGraph(input: {
       issues.push({
         code: "twilio_missing",
         message:
-          "Connect Twilio (SMS number) in Connections before activating SMS recipes.",
+          "Connect Twilio (SMS number) in Integrations before activating SMS recipes.",
         severity: "error",
       });
     }

@@ -522,7 +522,7 @@ export function ContactDetailClient({
             icon={Mail}
             title="No email activity yet"
             description="Sent and received messages linked to this person will appear here once Google is connected and mail is flowing."
-            actionLabel="Open Connections"
+            actionLabel="Open Integrations"
             href="/dashboard/integrations"
             secondaryLabel="Email rules"
             secondaryHref="/dashboard/email-rules"
