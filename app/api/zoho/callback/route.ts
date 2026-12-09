@@ -195,6 +195,7 @@ export async function GET(request: NextRequest) {
       return redirectWithParam("zoho_error", "account_lookup_failed");
     }
 
+    // Auth only — no table reads on the user client
     const supabase = await createClient();
     const {
       data: { user },
@@ -204,12 +205,19 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(new URL("/login", request.url));
     }
 
-    const { data: membership } = await supabase
+    // Membership check via admin client to avoid profiles RLS that touches auth.users
+    const admin = createAdminClient();
+    const { data: membership, error: membershipError } = await admin
       .from("org_members")
       .select("organization_id, role")
       .eq("user_id", user.id)
       .eq("organization_id", storedOrgId)
       .maybeSingle();
+
+    if (membershipError) {
+      console.error("[zoho-callback] membership lookup failed", membershipError);
+      return redirectWithParam("zoho_error", "callback_failed");
+    }
 
     if (!membership || !["ceo", "admin"].includes(membership.role)) {
       return redirectWithParam("zoho_error", "not_allowed");
@@ -225,8 +233,6 @@ export async function GET(request: NextRequest) {
       `mailBase=${mailBase}`,
       `accountsServer=${accountsServer}`,
     ].join("|");
-
-    const admin = createAdminClient();
 
     const { error } = await admin.from("connections").upsert(
       {
