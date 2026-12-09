@@ -17,51 +17,71 @@ const DC_MAIL_BASE: Record<string, string> = {
 };
 
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  const state = request.nextUrl.searchParams.get("state");
-  const location = request.nextUrl.searchParams.get("location") ?? "us";
-  const accountsServerRaw =
-    request.nextUrl.searchParams.get("accounts-server") ??
-    "https://accounts.zoho.com";
-  // Zoho sometimes double-encodes or returns the param with a trailing slash
-  const accountsServer = accountsServerRaw.replace(/\/+$/, "");
-  const storedState = request.cookies.get("zoho_oauth_state")?.value;
-  const storedOrgId = request.cookies.get("zoho_oauth_org")?.value;
-  const redirectUri = `${request.nextUrl.origin}/api/zoho/callback`;
-
-  function redirectWithParam(key: string, value: string) {
-    const url = new URL("/dashboard/integrations", request.url);
-    url.searchParams.set(key, value);
-    const res = NextResponse.redirect(url);
-    res.cookies.delete("zoho_oauth_state");
-    res.cookies.delete("zoho_oauth_org");
-    return res;
-  }
-
-  // Zoho can return error instead of code (user denied, invalid redirect URI, etc.)
-  const zohoErrorParam = request.nextUrl.searchParams.get("error");
-  if (zohoErrorParam) {
-    console.error("[zoho-callback] Zoho returned error param", {
-      error: zohoErrorParam,
-      description: request.nextUrl.searchParams.get("error_description"),
-    });
-    return redirectWithParam("zoho_error", "token_exchange_failed");
-  }
-
-  if (!code || !state || !storedState || state !== storedState) {
-    return redirectWithParam("zoho_error", "invalid_state");
-  }
-
-  if (!storedOrgId) {
-    return redirectWithParam("zoho_error", "missing_org");
-  }
-
-  if (!process.env.ZOHO_CLIENT_ID || !process.env.ZOHO_CLIENT_SECRET) {
-    console.error("[zoho-callback] Missing ZOHO_CLIENT_ID or ZOHO_CLIENT_SECRET");
-    return redirectWithParam("zoho_error", "config_error");
-  }
-
   try {
+    const code = request.nextUrl.searchParams.get("code");
+    const state = request.nextUrl.searchParams.get("state");
+    const location = request.nextUrl.searchParams.get("location") ?? "us";
+    let accountsServerRaw =
+      request.nextUrl.searchParams.get("accounts-server") ??
+      "https://accounts.zoho.com";
+
+    // Zoho can double-encode or append a trailing slash
+    try {
+      accountsServerRaw = decodeURIComponent(accountsServerRaw);
+    } catch {
+      // ignore
+    }
+    const accountsServer = accountsServerRaw.replace(/\/+$/, "");
+
+    const storedState = request.cookies.get("zoho_oauth_state")?.value;
+    const storedOrgId = request.cookies.get("zoho_oauth_org")?.value;
+    const redirectUri = `${request.nextUrl.origin}/api/zoho/callback`;
+
+    function redirectWithParam(key: string, value: string) {
+      const url = new URL("/dashboard/integrations", request.url);
+      url.searchParams.set(key, value);
+      const res = NextResponse.redirect(url);
+      res.cookies.delete("zoho_oauth_state");
+      res.cookies.delete("zoho_oauth_org");
+      return res;
+    }
+
+    console.log("[zoho-callback] start", {
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      location,
+      accountsServer,
+      origin: request.nextUrl.origin,
+    });
+
+    const zohoErrorParam = request.nextUrl.searchParams.get("error");
+    if (zohoErrorParam) {
+      console.error("[zoho-callback] Zoho returned error param", {
+        error: zohoErrorParam,
+        description: request.nextUrl.searchParams.get("error_description"),
+      });
+      return redirectWithParam("zoho_error", "token_exchange_failed");
+    }
+
+    if (!code || !state || !storedState || state !== storedState) {
+      console.error("[zoho-callback] invalid_state", {
+        hasCode: Boolean(code),
+        hasState: Boolean(state),
+        hasStored: Boolean(storedState),
+        match: state === storedState,
+      });
+      return redirectWithParam("zoho_error", "invalid_state");
+    }
+
+    if (!storedOrgId) {
+      return redirectWithParam("zoho_error", "missing_org");
+    }
+
+    if (!process.env.ZOHO_CLIENT_ID || !process.env.ZOHO_CLIENT_SECRET) {
+      console.error("[zoho-callback] Missing ZOHO_CLIENT_ID or ZOHO_CLIENT_SECRET");
+      return redirectWithParam("zoho_error", "config_error");
+    }
+
     const tokenRes = await fetch(`${accountsServer}/oauth/v2/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -104,60 +124,74 @@ export async function GET(request: NextRequest) {
 
     const mailBase = DC_MAIL_BASE[location] ?? "https://mail.zoho.com";
 
-    // Fetch accounts to get accountId + primary email
-    const accountsRes = await fetch(`${mailBase}/api/accounts`, {
-      headers: {
-        Authorization: `Zoho-oauthtoken ${access_token}`,
-        Accept: "application/json",
-      },
-    });
+    // Accounts lookup with timeout so a slow Zoho response cannot hang the function
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     let accountId: string | null = null;
     let connectedEmail: string | null = null;
 
-    if (accountsRes.ok) {
-      const accountsText = await accountsRes.text();
-      let accountsData: unknown;
-      try {
-        accountsData = accountsText ? JSON.parse(accountsText) : null;
-      } catch {
-        console.error("[zoho-callback] Accounts response was not JSON", {
-          status: accountsRes.status,
-          body: accountsText.slice(0, 500),
-        });
-        return redirectWithParam("zoho_error", "account_lookup_failed");
-      }
-
-      const data =
-        accountsData &&
-        typeof accountsData === "object" &&
-        "data" in accountsData
-          ? (accountsData as { data: unknown }).data
-          : accountsData;
-      const list = Array.isArray(data) ? data : data ? [data] : [];
-      const first = list[0] as Record<string, unknown> | undefined;
-      if (first) {
-        accountId =
-          String(first.accountId ?? first.account_id ?? "") || null;
-        connectedEmail =
-          (typeof first.mailboxAddress === "string"
-            ? first.mailboxAddress
-            : null) ??
-          (typeof first.emailAddress === "string"
-            ? first.emailAddress
-            : null) ??
-          (typeof first.email === "string" ? first.email : null);
-      }
-    } else {
-      const body = await accountsRes.text().catch(() => "");
-      console.error("[zoho-callback] Accounts lookup failed", {
-        status: accountsRes.status,
-        body: body.slice(0, 500),
-        mailBase,
+    try {
+      const accountsRes = await fetch(`${mailBase}/api/accounts`, {
+        headers: {
+          Authorization: `Zoho-oauthtoken ${access_token}`,
+          Accept: "application/json",
+        },
+        signal: controller.signal,
       });
+
+      if (accountsRes.ok) {
+        const accountsText = await accountsRes.text();
+        let accountsData: unknown;
+        try {
+          accountsData = accountsText ? JSON.parse(accountsText) : null;
+        } catch {
+          console.error("[zoho-callback] Accounts response was not JSON", {
+            status: accountsRes.status,
+            body: accountsText.slice(0, 500),
+          });
+          return redirectWithParam("zoho_error", "account_lookup_failed");
+        }
+
+        const data =
+          accountsData &&
+          typeof accountsData === "object" &&
+          "data" in accountsData
+            ? (accountsData as { data: unknown }).data
+            : accountsData;
+        const list = Array.isArray(data) ? data : data ? [data] : [];
+        const first = list[0] as Record<string, unknown> | undefined;
+        if (first) {
+          accountId =
+            String(first.accountId ?? first.account_id ?? "") || null;
+          connectedEmail =
+            (typeof first.mailboxAddress === "string"
+              ? first.mailboxAddress
+              : null) ??
+            (typeof first.emailAddress === "string"
+              ? first.emailAddress
+              : null) ??
+            (typeof first.email === "string" ? first.email : null);
+        }
+      } else {
+        const body = await accountsRes.text().catch(() => "");
+        console.error("[zoho-callback] Accounts lookup failed", {
+          status: accountsRes.status,
+          body: body.slice(0, 500),
+          mailBase,
+        });
+      }
+    } catch (err) {
+      console.error("[zoho-callback] Accounts fetch error", err);
+    } finally {
+      clearTimeout(timeout);
     }
 
     if (!accountId || !connectedEmail) {
+      console.error("[zoho-callback] Missing accountId or email after lookup", {
+        mailBase,
+        location,
+      });
       return redirectWithParam("zoho_error", "account_lookup_failed");
     }
 
@@ -217,7 +251,12 @@ export async function GET(request: NextRequest) {
 
     return redirectWithParam("zoho_connected", "1");
   } catch (err) {
-    console.error("[zoho-callback] Unhandled error", err);
-    return redirectWithParam("zoho_error", "callback_failed");
+    console.error("[zoho-callback] Top-level unhandled error", err);
+    const url = new URL("/dashboard/integrations", request.url);
+    url.searchParams.set("zoho_error", "callback_failed");
+    const res = NextResponse.redirect(url);
+    res.cookies.delete("zoho_oauth_state");
+    res.cookies.delete("zoho_oauth_org");
+    return res;
   }
 }
